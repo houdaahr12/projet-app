@@ -8,7 +8,7 @@ _scheduler = BackgroundScheduler(timezone="UTC")
 def start_scheduler():
     if _scheduler.running:
         return
-    seconds = max(1, int(os.getenv("SIM_INTERVAL_SECONDS", "5")))
+    seconds = max(1, int(os.getenv("SIM_INTERVAL_SECONDS", "10")))
     _scheduler.add_job(
         simulator.tick,
         trigger="interval",
