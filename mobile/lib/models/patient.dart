@@ -106,9 +106,7 @@ class PatientRecord {
     }
   }
 
-  String get ageLabel {
-    return age == age.roundToDouble() ? '${age.toInt()} ans' : '${age.toStringAsFixed(1)} ans';
-  }
+  String get ageLabel => '${age.round()} ans';
 
   String get updatedLabel {
     final date = latestPredictionAt;
