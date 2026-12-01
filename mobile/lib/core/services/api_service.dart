@@ -227,4 +227,52 @@ class ApiService {
     );
     return _items(response);
   }
+
+  // ───────────────────── Historique des alertes ─────────────────────
+
+  static Future<List<Map<String, dynamic>>> getAlertHistory(
+    String filter, {
+    int limit = 100,
+  }) async {
+    final response = await _send(
+      'GET',
+      '/alerts/history',
+      query: {'filter': filter, 'limit': '$limit', 'offset': '0'},
+    );
+    return _items(response);
+  }
+
+  static Future<Map<String, int>> getAlertHistoryCounts() async {
+    final response = await _send('GET', '/alerts/history/counts');
+    int n(String key) => (response[key] as num?)?.toInt() ?? 0;
+    return {
+      'non_consultees': n('non_consultees'),
+      'consultees': n('consultees'),
+      'sortie': n('sortie'),
+    };
+  }
+
+  static Future<void> markAlertConsulted(int alertId) async {
+    await _send('POST', '/alerts/$alertId/consult');
+  }
+
+  static Future<Map<String, dynamic>> getAlertContext(int alertId) =>
+      _send('GET', '/alerts/$alertId/context');
+
+  static Future<void> sendAlertFeedback(
+    int alertId, {
+    required bool isReal,
+    String? note,
+    String? motif,
+  }) async {
+    await _send(
+      'POST',
+      '/alerts/$alertId/feedback',
+      body: {
+        'est_vraie_alerte': isReal,
+        'commentaire': note,
+        'motif': motif,
+      },
+    );
+  }
 }

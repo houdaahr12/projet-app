@@ -3,7 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from routers import auth, doctors, stats, simulation, patients, profile, patient_create
+from routers import auth, doctors, stats, simulation, patients, profile, patient_create,  alert_history
 from database import engine, Base
 import models
 from ml import features, model_service, simulator
@@ -33,7 +33,7 @@ app.include_router(simulation.router)
 app.include_router(patients.router)
 app.include_router(profile.router)
 app.include_router(patient_create.router)
-
+app.include_router(alert_history.router)
 
 @app.on_event("startup")
 def load_ml_assets_and_optional_simulation():
