@@ -2,6 +2,7 @@
 from pathlib import Path
 import os
 import random
+import time
 from collections import OrderedDict
 import pandas as pd
 from sqlalchemy import text
@@ -19,6 +20,7 @@ BED_COUNT = max(1, int(os.getenv("SIM_BED_COUNT", "30")))
 CACHE_PATIENTS = max(1, int(os.getenv("SIM_CACHE_PATIENTS", "32")))
 PRELOAD = int(os.getenv("SIM_PRELOAD_HOURS", "12"))
 PRED_HIST = int(os.getenv("SIM_PRED_HISTORY", "8"))
+HISTORY_MAX = int(os.getenv("SIM_HISTORY_MAX", "5"))
 _rng = random.Random(int(os.getenv("SIM_SEED", "42")))
 _index = None
 _cache = OrderedDict()
@@ -198,7 +200,7 @@ def _admit(conn, entry, bed):
     # SepsisLabel restent dans les fichiers de simulation et ne sont jamais insérés.
     for index in range(start):
         measurement_id = _insert_row(conn, patient_db_id, df, index)
-        if index >= start - PRED_HIST:
+        if measurement_id is not None and index >= start - PRED_HIST:
             pipeline.process_measurement(conn, patient_db_id, measurement_id, create_alert=False)
 
     conn.execute(text("""
@@ -214,7 +216,64 @@ def _active_count(conn):
         "WHERE p.statut='actif' AND p.source='simulation'"
     )).scalar() or 0)
 
+def _reactivate_alerts(conn, old_patient_id: int) -> int:
+    """Alertes de l'ancienne ligne patient -> 'reactivee' + trace dans alert_history."""
+    res = conn.execute(text("""
+        WITH old AS (
+            SELECT id, statut FROM alerts
+            WHERE patient_id = :pid AND statut <> 'reactivee'
+        ),
+        upd AS (
+            UPDATE alerts a
+            SET statut = 'reactivee', vue_par = NULL, vue_le = NULL
+            FROM old WHERE a.id = old.id
+            RETURNING a.id, old.statut AS ancien
+        )
+        INSERT INTO alert_history
+            (alert_id, user_id, ancien_statut, nouveau_statut, note)
+        SELECT id, NULL, ancien, 'reactivee',
+               'Alerte réactivée : patient revenu dans la simulation'
+        FROM upd
+    """), {"pid": old_patient_id})
+    return res.rowcount
 
+def _recycle_history(conn, discharged_ids, released_beds):
+    """Rien n'est supprime. Chaque patient qui vient de sortir AVEC alerte entre dans la
+    fenetre des HISTORY_MAX dernieres sorties ; le plus ancien de la fenetre en est pousse :
+    son dossier reste en base (code renomme), et une nouvelle copie du patient repart en
+    simulation dans le lit libere."""
+    if not discharged_ids:
+        return 0
+    with_alert = conn.execute(text("""
+        SELECT count(*) FROM patients p
+        WHERE p.id = ANY(:ids)
+          AND EXISTS (SELECT 1 FROM alerts a WHERE a.patient_id = p.id)
+    """), {"ids": list(discharged_ids)}).scalar() or 0
+    by_code = {"SIM-" + e["patient_id"]: e for e in _get_index()}
+    recycled = 0
+    for _ in range(int(with_alert)):
+        old = conn.execute(text("""
+            SELECT p.id, p.code_patient FROM patients p
+            WHERE p.statut = 'sorti' AND p.source = 'simulation'
+              AND p.code_patient NOT LIKE '%~%'
+              AND EXISTS (SELECT 1 FROM alerts a WHERE a.patient_id = p.id)
+            ORDER BY p.sorti_le DESC NULLS LAST, p.id DESC
+            OFFSET :n LIMIT 1
+        """), {"n": HISTORY_MAX}).first()
+        if old is None or _active_count(conn) >= N_PATIENTS:
+            break
+        entry = by_code.get(old.code_patient)
+        free = _available_beds(conn)
+        beds = [b for b in released_beds if b in free] + [b for b in free if b not in released_beds]
+        if entry is None or not beds:
+            break
+        conn.execute(text(
+            "UPDATE patients SET code_patient = left(code_patient, 13) || '~' || id WHERE id = :p"
+        ), {"p": old.id})
+        _admit(conn, entry, beds[0])
+        _reactivate_alerts(conn, old.id)
+        recycled += 1
+    return recycled
 
 
 def _progress(conn, total_test: int) -> dict:
@@ -286,8 +345,10 @@ def tick():
             WHERE p.statut='actif' AND p.source='simulation'
         """)).all()
 
+    t_start = time.perf_counter()
     processed = 0
     released_beds = []
+    discharged = []
     for patient_db_id, filename, index in cursors:
         with engine.begin() as conn:
             df = _read(filename)
@@ -295,6 +356,7 @@ def tick():
                 bed = conn.execute(text("SELECT lit FROM patients WHERE id=:p"), {"p": patient_db_id}).scalar()
                 if bed is not None:
                     released_beds.append(str(bed))
+                discharged.append(patient_db_id)
                 _cache.pop(Path(filename).name, None)
                 conn.execute(text(
                     "UPDATE patients SET statut='sorti', sorti_le=NOW() WHERE id=:p"
@@ -305,14 +367,25 @@ def tick():
                 ), {"p": patient_db_id})
                 continue
             measurement_id = _insert_row(conn, patient_db_id, df, index)
-            pipeline.process_measurement(conn, patient_db_id, measurement_id)
+            if measurement_id is not None:
+                pipeline.process_measurement(conn, patient_db_id, measurement_id)
             conn.execute(text(
                 "UPDATE sim_cursor SET next_idx=:i WHERE patient_id=:p"
             ), {"i": index + 1, "p": patient_db_id})
             processed += 1
 
+    recycled = 0
+    if HISTORY_MAX > 0:
+        with engine.begin() as conn:
+            recycled = _recycle_history(conn, discharged, released_beds)
+
+    t_mid = time.perf_counter()
     refill = start(preferred_beds=released_beds)
-    return {"mesures_simulees": processed, **refill}
+    total = time.perf_counter() - t_start
+    if total > 4:  # le tick doit tenir dans l'intervalle de 5 s
+        print(f"[perf] tick={total:.1f}s (patients={t_mid - t_start:.1f}s, "
+              f"recyclage+admissions={total - (t_mid - t_start):.1f}s, mesures={processed})")
+    return {"mesures_simulees": processed, "alertes_recyclees": recycled, **refill}
 
 
 def reset():

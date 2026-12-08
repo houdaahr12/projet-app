@@ -111,3 +111,6 @@ def classify_level(score: float, previous_risk: float | None = None) -> str:
     if score >= yellow:
         return "surveillance"
     return "normal"
+    
+def active_version() -> str:
+    return str(_bundle.get("version", "2.0")) if is_loaded() else "0"

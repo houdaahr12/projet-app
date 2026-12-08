@@ -26,9 +26,18 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   static const _shownCount = 4;
 
+  // ◀ Intervalle de rafraîchissement : une alerte "nouvelle" reste affichée
+  //   jusqu'au prochain refresh, donc au maximum cette durée.
+  static const _refreshEvery = Duration(seconds: 20);
+
+  // ◀ true  : à l'ouverture de l'écran, les alertes déjà ouvertes s'affichent
+  //           une fois, puis disparaissent au refresh suivant.
+  //   false : à l'ouverture, on affiche "Aucune alerte" tant qu'il n'y a rien de neuf.
+  static const _showExistingOnFirstLoad = true;
+
   String _doctorName = '';
   List<PatientRecord> _patients = [];
-  List<PatientAlert> _alerts = [];
+  List<PatientAlert> _alerts = []; // toutes les alertes ouvertes (compteurs, son)
   final Map<int, List<double>> _history = {};
   bool _loading = true;
   bool _refreshing = false;
@@ -36,6 +45,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String? _error;
   DateTime? _lastUpdated;
   Timer? _refreshTimer;
+
+  // ◀ Alertes "nouvelles" : apparues depuis le dernier refresh seulement
+  final Set<int> _seenAlertIds = {};
+  List<PatientAlert> _freshAlerts = [];
+  bool _firstAlertLoad = true;
 
   // Son de notification
   final AudioPlayer _player = AudioPlayer();
@@ -54,7 +68,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _doctorName = widget.userName.trim();
     _loadDoctorName();
     _refresh();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+    _refreshTimer = Timer.periodic(_refreshEvery, (_) { // ◀
       if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
         _refresh(silent: true);
       }
@@ -108,9 +122,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         patients,
       );
 
+      // ◀ Alertes nouvelles = celles dont l'id n'était pas dans le refresh précédent.
+      //   Au refresh suivant elles sont "vues" et disparaissent de la carte.
+      final List<PatientAlert> fresh = _firstAlertLoad
+          ? (_showExistingOnFirstLoad ? alerts : <PatientAlert>[])
+          : alerts.where((a) => !_seenAlertIds.contains(a.id)).toList();
+      _seenAlertIds
+        ..clear()
+        ..addAll(alerts.map((a) => a.id));
+      _firstAlertLoad = false;
+
       setState(() {
         _patients = patients;
         _alerts = alerts;
+        _freshAlerts = fresh; // ◀ toujours réassigné, même vide
         _lastUpdated = DateTime.now();
         _error = null;
         _loading = false;
@@ -185,9 +210,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return r != 0 ? r : (b.riskPercent ?? -1).compareTo(a.riskPercent ?? -1);
     });
 
+  // ◀ Alerte prioritaire parmi les alertes NOUVELLES uniquement
   PatientAlert? get _priorityAlert {
-    if (_alerts.isEmpty) return null;
-    final list = [..._alerts]
+    if (_freshAlerts.isEmpty) return null;
+    final list = [..._freshAlerts]
       ..sort((a, b) {
         final r = _levelRank(a.patient.levelKey)
             .compareTo(_levelRank(b.patient.levelKey));
@@ -294,9 +320,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   action: 'Toutes les alertes',
                   onAction: () => Navigator.pushNamed(context, '/alerts'),
                 ),
-                if (priority != null)
-                  _priorityCard(priority)
-                else
+                // ◀ carte + indication s'il y a d'autres nouvelles alertes
+                if (priority != null) ...[
+                  _priorityCard(priority),
+                  if (_freshAlerts.length > 1)
+                    _moreFreshAlerts(_freshAlerts.length - 1),
+                ] else
                   _noAlertCard(),
                 const SizedBox(height: 22),
                 SectionTitle(
@@ -602,6 +631,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  // ◀ NOUVEAU : indique qu'il y a d'autres alertes nouvelles que celle affichée
+  Widget _moreFreshAlerts(int extra) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => Navigator.pushNamed(context, '/alerts'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+        child: Text(
+          '+ $extra autre${extra > 1 ? 's' : ''} nouvelle${extra > 1 ? 's' : ''} alerte${extra > 1 ? 's' : ''} · Voir toutes',
+          style: const TextStyle(
+            color: SepsisColors.high,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _scoreBlock(String label, String value, Color color) => Expanded(
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -648,7 +697,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         SizedBox(width: 12),
         Expanded(
           child: Text(
-            'Aucune alerte ouverte pour les patients actifs.',
+            'Aucune alerte', // ◀
             style: TextStyle(
               color: SepsisColors.navy,
               fontWeight: FontWeight.w700,
@@ -672,559 +721,4 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       style: TextStyle(color: SepsisColors.muted, fontSize: 12),
     ),
   );
-}
-
-// ═════════════ HISTORIQUE DES ALERTES ═════════════
-
-class AlertHistoryPage extends StatefulWidget {
-  const AlertHistoryPage({super.key});
-  @override
-  State<AlertHistoryPage> createState() => _AlertHistoryPageState();
-}
-
-class _AlertHistoryPageState extends State<AlertHistoryPage> {
-  static const _labels = {
-    'non_consultees': 'Non consultés',
-    'consultees': 'Consultés',
-    'sortie': 'Sortie',
-  };
-  String _filter = 'non_consultees';
-  List<Map<String, dynamic>> _items = [];
-  Map<String, int> _counts = {};
-  bool _loading = true;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load({bool silent = false}) async {
-    final requested = _filter;
-    if (!silent) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
-    try {
-      final items = await ApiService.getAlertHistory(requested);
-      final counts = await ApiService.getAlertHistoryCounts();
-      if (!mounted || requested != _filter) return;
-      setState(() {
-        _items = items;
-        _counts = counts;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted || requested != _filter) return;
-      setState(() {
-        _error = e.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  void _snack(String m) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
-
-  Future<void> _open(Map<String, dynamic> row) async {
-    if (_filter == 'sortie') {
-      final saved = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.white,
-        builder: (_) => _EvaluationSheet(row: row),
-      );
-      if (saved == true && mounted) {
-        _snack('Évaluation enregistrée');
-        _load(silent: true);
-      }
-      return;
-    }
-    try {
-      var data = row;
-      if (_filter == 'non_consultees') {
-        await ApiService.markAlertConsulted((row['id'] as num).toInt());
-        data = {...row, 'statut': 'vue'};
-      }
-      final patient =
-          await ApiService.getPatient((row['patient_id'] as num).toInt());
-      if (!mounted) return;
-      await Navigator.pushNamed(context, '/alert-details',
-          arguments: PatientAlert.fromJson(data, patient));
-    } catch (e) {
-      if (mounted) _snack(e.toString());
-    }
-    if (mounted) _load(silent: true);
-  }
-
-  String _date(Map<String, dynamic> row) {
-    final key = _filter == 'sortie' ? 'sorti_le' : 'creee_le';
-    final d = DateTime.tryParse(row[key]?.toString() ?? '')?.toLocal();
-    if (d == null) return 'date indisponible';
-    String t(int n) => n.toString().padLeft(2, '0');
-    return '${_filter == 'sortie' ? 'sorti le ' : ''}${t(d.day)}/${t(d.month)} ${t(d.hour)}:${t(d.minute)}';
-  }
-
-  Widget _badge(Map<String, dynamic> row) {
-    String label;
-    Color fg;
-    Color bg;
-    if (_filter == 'sortie') {
-      final real = row['est_vraie_alerte'];
-      if (real == null) {
-        label = 'À évaluer';
-        fg = SepsisColors.forLevel('surveillance');
-        bg = SepsisColors.softForLevel('surveillance');
-      } else if (real == true) {
-        label = 'Vraie alerte';
-        fg = SepsisColors.high;
-        bg = SepsisColors.highSoft;
-      } else {
-        label = 'Fausse alerte';
-        fg = SepsisColors.low;
-        bg = SepsisColors.lowSoft;
-      }
-    } else if (_filter == 'non_consultees') {
-      label = 'Nouvelle';
-      fg = SepsisColors.high;
-      bg = SepsisColors.highSoft;
-    } else {
-      label = 'Consultée';
-      fg = SepsisColors.low;
-      bg = SepsisColors.lowSoft;
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-      child: Text(label,
-          style:
-              TextStyle(color: fg, fontSize: 10, fontWeight: FontWeight.w800)),
-    );
-  }
-
-  Widget _card(Map<String, dynamic> row) {
-    final score = (((row['score'] as num?) ?? 0) * 100).round();
-    final sex =
-        row['sexe'] == 'F' ? 'Femme' : (row['sexe'] == 'M' ? 'Homme' : '—');
-    final age = (row['age'] as num?)?.round();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(15),
-        onTap: () => _open(row),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: SepsisColors.border),
-          ),
-          child: Row(children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                  color: SepsisColors.highSoft,
-                  borderRadius: BorderRadius.circular(12)),
-              child: const Icon(Icons.warning_amber_rounded,
-                  color: SepsisColors.high, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Lit ${row['lit'] ?? '—'}',
-                        style: const TextStyle(
-                            color: SepsisColors.navy,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800)),
-                    Text('${row['code_patient']} · ${age ?? '—'} ans · $sex',
-                        style: const TextStyle(
-                            color: SepsisColors.muted, fontSize: 10)),
-                    const SizedBox(height: 4),
-                    Text('Score $score% · ${_date(row)}',
-                        style: const TextStyle(
-                            color: SepsisColors.navy,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600)),
-                  ]),
-            ),
-            _badge(row),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  Widget _body() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null) {
-      return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(_error!,
-              style: const TextStyle(color: SepsisColors.high, fontSize: 12)),
-          TextButton(onPressed: () => _load(), child: const Text('Réessayer')),
-        ]),
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: () => _load(silent: true),
-      child: _items.isEmpty
-          ? ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: const [
-                  SizedBox(height: 120),
-                  Center(
-                      child: Text('Aucune alerte dans cette catégorie.',
-                          style: TextStyle(
-                              color: SepsisColors.muted, fontSize: 12))),
-                ])
-          : ListView.builder(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              itemCount: _items.length,
-              itemBuilder: (_, i) => _card(_items[i]),
-            ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: SepsisColors.canvas,
-        bottomNavigationBar: const SepsisCareBottomNav(currentIndex: 1),
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          title: const Text('Historique des alertes',
-              style: TextStyle(fontWeight: FontWeight.w800)),
-        ),
-        body: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Wrap(
-              spacing: 8,
-              children: _labels.entries.map((e) {
-                final c = _counts[e.key];
-                final sel = _filter == e.key;
-                return ChoiceChip(
-                  label: Text(c == null ? e.value : '${e.value} ($c)'),
-                  selected: sel,
-                  selectedColor: SepsisColors.teal,
-                  labelStyle: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: sel ? Colors.white : SepsisColors.navy),
-                  onSelected: (_) {
-                    if (sel) return;
-                    setState(() => _filter = e.key);
-                    _load();
-                  },
-                );
-              }).toList(),
-            ),
-          ),
-          Expanded(child: _body()),
-        ]),
-      );
-}
-
-// ═════════════ CARTE D'ÉVALUATION ═════════════
-
-class _EvaluationSheet extends StatefulWidget {
-  const _EvaluationSheet({required this.row});
-  final Map<String, dynamic> row;
-  @override
-  State<_EvaluationSheet> createState() => _EvaluationSheetState();
-}
-
-class _EvaluationSheetState extends State<_EvaluationSheet> {
-  static const _motifsVraie = {
-    'sepsis_confirme': 'Sepsis confirmé',
-    'aggravation': 'Aggravation sans sepsis',
-    'traite_a_temps': 'Traité à temps',
-  };
-  static const _motifsFausse = {
-    'patient_stable': 'Patient stable',
-    'autre_cause': 'Autre cause',
-    'donnee_erronee': 'Donnée erronée',
-  };
-
-  static const _vitalDefs = [
-    {'k': 'hr', 'l': 'FC', 'u': 'bpm'},
-    {'k': 'map', 'l': 'PAM', 'u': 'mmHg'},
-    {'k': 'sbp', 'l': 'PAS', 'u': 'mmHg'},
-    {'k': 'temp', 'l': 'Temp.', 'u': '°C'},
-    {'k': 'resp', 'l': 'FR', 'u': '/min'},
-    {'k': 'o2sat', 'l': 'SpO2', 'u': '%'},
-    {'k': 'fio2', 'l': 'FiO2', 'u': ''},
-    {'k': 'lactate', 'l': 'Lactate', 'u': 'mmol/L'},
-    {'k': 'creatinine', 'l': 'Créatinine', 'u': 'mg/dL'},
-    {'k': 'platelets', 'l': 'Plaquettes', 'u': 'G/L'},
-    {'k': 'wbc', 'l': 'GB', 'u': 'G/L'},
-  ];
-
-  late final _note = TextEditingController(
-      text: widget.row['commentaire_evaluation']?.toString() ?? '');
-  String? _motif;
-  Map<String, dynamic>? _ctx;
-  bool _loadingVitals = true;
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _motif = widget.row['motif']?.toString();
-    _loadVitals();
-  }
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadVitals() async {
-    try {
-      final ctx = await ApiService.getAlertContext(
-          (widget.row['id'] as num).toInt());
-      if (!mounted) return;
-      setState(() => _ctx = ctx);
-    } catch (_) {
-      // les constantes sont un plus : on n'empêche pas l'évaluation
-    } finally {
-      if (mounted) setState(() => _loadingVitals = false);
-    }
-  }
-
-  String _fmt(dynamic v) {
-    if (v is num) {
-      return v == v.roundToDouble() ? '${v.toInt()}' : v.toStringAsFixed(1);
-    }
-    return v.toString();
-  }
-
-  List<String> get _factorLines {
-    final raw = widget.row['facteurs'];
-    if (raw is! List) return const [];
-    return raw.take(3).map((f) {
-      if (f is Map) return (f['variable'] ?? 'Facteur').toString();
-      return f.toString();
-    }).toList();
-  }
-
-  Future<void> _openPatient() async {
-    final nav = Navigator.of(context);
-    try {
-      final p =
-          await ApiService.getPatient((widget.row['patient_id'] as num).toInt());
-      nav.pushNamed('/patient-details', arguments: p);
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
-    }
-  }
-
-  Future<void> _save(bool real) async {
-    final valid = real ? _motifsVraie : _motifsFausse;
-    final motif = valid.containsKey(_motif) ? _motif : null;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await ApiService.sendAlertFeedback(
-        (widget.row['id'] as num).toInt(),
-        isReal: real,
-        note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-        motif: motif,
-      );
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = e.toString();
-        });
-      }
-    }
-  }
-
-  Widget _chips(String title, Map<String, String> motifs) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title,
-              style: const TextStyle(
-                  color: SepsisColors.muted,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 6,
-            runSpacing: 0,
-            children: motifs.entries.map((e) {
-              final sel = _motif == e.key;
-              return ChoiceChip(
-                label: Text(e.value, style: const TextStyle(fontSize: 11)),
-                selected: sel,
-                selectedColor: SepsisColors.teal.withOpacity(.2),
-                onSelected: _saving
-                    ? null
-                    : (_) => setState(() => _motif = sel ? null : e.key),
-              );
-            }).toList(),
-          ),
-        ],
-      );
-
-  Widget _vitalsBlock() {
-    if (_loadingVitals) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: LinearProgressIndicator(minHeight: 2),
-      );
-    }
-    final vals = _ctx?['valeurs'];
-    final chips = <Widget>[];
-    if (vals is Map) {
-      for (final d in _vitalDefs) {
-        final v = vals[d['k']];
-        if (v is! Map) continue;
-        final old = v['ancien'] == true;
-        chips.add(Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: SepsisColors.canvas,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            '${d['l']} ${_fmt(v['valeur'])} ${d['u']}'
-            '${old ? ' · H${v['heure_icu']}' : ''}',
-            style: TextStyle(
-              color: old ? SepsisColors.muted : SepsisColors.navy,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ));
-      }
-    }
-    if (chips.isEmpty) {
-      return const Text('Constantes indisponibles pour cette alerte.',
-          style: TextStyle(color: SepsisColors.muted, fontSize: 11));
-    }
-    final h = _ctx?['heure_icu'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-            'Mesure à H$h de séjour. En gris : dernière valeur connue, pas mesurée à cet instant.',
-            style: const TextStyle(color: SepsisColors.muted, fontSize: 10)),
-        const SizedBox(height: 6),
-        Wrap(spacing: 6, runSpacing: 6, children: chips),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final score = (((widget.row['score'] as num?) ?? 0) * 100).round();
-    final factors = _factorLines;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-          20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-              'Lit ${widget.row['lit'] ?? '—'} · ${widget.row['code_patient']}',
-              style: const TextStyle(
-                  color: SepsisColors.navy,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text('Alerte à $score% · patient sorti',
-              style: const TextStyle(color: SepsisColors.muted, fontSize: 11)),
-          const SizedBox(height: 14),
-          const Text('Constantes au moment de l’alerte',
-              style: TextStyle(
-                  color: SepsisColors.navy,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          _vitalsBlock(),
-          if (factors.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            const Text('Facteurs principaux du modèle',
-                style: TextStyle(
-                    color: SepsisColors.navy,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
-            Text(factors.join(' · '),
-                style:
-                    const TextStyle(color: SepsisColors.muted, fontSize: 11)),
-          ],
-          TextButton.icon(
-            onPressed: _openPatient,
-            icon: const Icon(Icons.folder_open_rounded, size: 18),
-            label: const Text('Voir le dossier du patient'),
-          ),
-          const Divider(),
-          const SizedBox(height: 6),
-          const Text('Cette alerte était-elle une vraie alerte ?',
-              style: TextStyle(
-                  color: SepsisColors.navy,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          _chips('Si vraie alerte', _motifsVraie),
-          const SizedBox(height: 6),
-          _chips('Si fausse alerte', _motifsFausse),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _note,
-            maxLines: 2,
-            maxLength: 500,
-            enabled: !_saving,
-            decoration: InputDecoration(
-              hintText: 'Commentaire (facultatif)',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-          if (_error != null)
-            Text(_error!,
-                style: const TextStyle(color: SepsisColors.high, fontSize: 12)),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _saving ? null : () => _save(false),
-                icon: const Icon(Icons.close_rounded),
-                label: const Text('Fausse alerte'),
-                style: OutlinedButton.styleFrom(
-                    foregroundColor: SepsisColors.low,
-                    minimumSize: const Size.fromHeight(44)),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _saving ? null : () => _save(true),
-                icon: const Icon(Icons.check_rounded),
-                label: const Text('Vraie alerte'),
-                style: FilledButton.styleFrom(
-                    backgroundColor: SepsisColors.high,
-                    minimumSize: const Size.fromHeight(44)),
-              ),
-            ),
-          ]),
-        ],
-      ),
-    );
-  }
 }

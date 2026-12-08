@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile/core/theme/colors.dart';
-import 'package:mobile/medecin/pages/home_page.dart' show AlertHistoryPage;
+import 'package:mobile/medecin/pages/alert_history_page.dart';
 
 class SepsisCareBottomNav extends StatelessWidget {
   const SepsisCareBottomNav({super.key, required this.currentIndex});

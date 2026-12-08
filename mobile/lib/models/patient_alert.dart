@@ -58,8 +58,10 @@ class PatientAlert {
 
   double get riskPercent => score * 100;
   String get riskLabel => '${riskPercent.round()}%';
-  bool get isNew => status == 'nouvelle';
-  bool get isOpen => status == 'nouvelle' || status == 'vue' || status == 'prise_en_charge';
+  bool get isNew => status == 'nouvelle' || status == 'reactivee';
+  bool get isOpen =>
+    status == 'nouvelle' || status == 'vue' ||
+    status == 'prise_en_charge' || status == 'reactivee';
 
   String get statusLabel {
     switch (status) {
@@ -71,6 +73,8 @@ class PatientAlert {
         return 'Prise en charge';
       case 'cloturee':
         return 'Clôturée';
+      case 'reactivee':
+        return 'Réactivée';
       default:
         return status;
     }
