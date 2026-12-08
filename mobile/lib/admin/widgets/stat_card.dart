@@ -1,5 +1,5 @@
-
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import 'package:mobile/main.dart';
@@ -45,25 +45,25 @@ class _StatCardState extends State<StatCard> {
           setState(() => hovered = false);
         },
         child: AnimatedScale(
-          scale: pressed ? 0.96 : hovered ? 1.035 : 1,
+          scale: pressed
+              ? 0.96
+              : hovered
+              ? 1.035
+              : 1,
           duration: const Duration(milliseconds: 180),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 250),
             decoration: BoxDecoration(
-              color: hovered
-                  ? color.withValues(alpha: 0.045)
-                  : Colors.white,
+              color: hovered ? color.withValues(alpha: 0.045) : Colors.white,
               borderRadius: BorderRadius.circular(19),
               border: Border.all(
                 color: hovered
                     ? color.withValues(alpha: 0.45)
-                    : const Color(0xFFE1EAF4),
+                    : AppColors.border,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: color.withValues(
-                    alpha: hovered ? 0.15 : 0.07,
-                  ),
+                  color: color.withValues(alpha: hovered ? 0.15 : 0.07),
                   blurRadius: hovered ? 20 : 12,
                   offset: Offset(0, hovered ? 8 : 4),
                 ),
@@ -87,10 +87,7 @@ class _StatCardState extends State<StatCard> {
                         right: 0,
                         height: compact ? 35 : 48,
                         child: CustomPaint(
-                          painter: StatWavePainter(
-                            color: color,
-                            phase: 0,
-                          ),
+                          painter: StatWavePainter(color: color, phase: 0),
                         ),
                       ),
 
@@ -166,18 +163,12 @@ class _StatCardState extends State<StatCard> {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: color.withValues(
-              alpha: hovered ? 0.18 : 0,
-            ),
+            color: color.withValues(alpha: hovered ? 0.18 : 0),
             blurRadius: 13,
           ),
         ],
       ),
-      child: Icon(
-        widget.icone,
-        color: color,
-        size: compact ? 21 : 26,
-      ),
+      child: Icon(widget.icone, color: color, size: compact ? 21 : 26),
     );
   }
 
@@ -185,10 +176,7 @@ class _StatCardState extends State<StatCard> {
   Widget _number() {
     return TweenAnimationBuilder<double>(
       key: ValueKey(widget.valeur),
-      tween: Tween(
-        begin: 0,
-        end: widget.valeur.toDouble(),
-      ),
+      tween: Tween(begin: 0, end: widget.valeur.toDouble()),
       duration: const Duration(milliseconds: 1200),
       curve: Curves.easeOutCubic,
       builder: (context, value, child) {
@@ -213,10 +201,7 @@ class StatWavePainter extends CustomPainter {
   final Color color;
   final double phase;
 
-  StatWavePainter({
-    required this.color,
-    required this.phase,
-  });
+  StatWavePainter({required this.color, required this.phase});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -241,9 +226,7 @@ class StatWavePainter extends CustomPainter {
                 (0.5 +
                     0.5 *
                         math.sin(
-                          normalized * 2 * math.pi * 1.5 +
-                              phase +
-                              offset,
+                          normalized * 2 * math.pi * 1.5 + phase + offset,
                         ));
       }
 
@@ -262,24 +245,15 @@ class StatWavePainter extends CustomPainter {
     }
 
     // Première vague.
-    drawWave(
-      offset: 0,
-      height: size.height * 0.28,
-      opacity: 0.18,
-    );
+    drawWave(offset: 0, height: size.height * 0.28, opacity: 0.18);
 
     // Deuxième vague.
-    drawWave(
-      offset: 2.2,
-      height: size.height * 0.20,
-      opacity: 0.30,
-    );
+    drawWave(offset: 2.2, height: size.height * 0.20, opacity: 0.30);
   }
 
   @override
   bool shouldRepaint(covariant StatWavePainter oldDelegate) {
-    return oldDelegate.color != color ||
-        oldDelegate.phase != phase;
+    return oldDelegate.color != color || oldDelegate.phase != phase;
   }
 }
 

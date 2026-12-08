@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:mobile/core/theme/colors.dart';
 import 'package:mobile/models/patient.dart';
+import 'package:mobile/shared/widgets/motion.dart';
 import 'package:mobile/shared/widgets/sparkline.dart';
 
 /// Patient card: bed first, code small and grey, sparkline of the last scores.
@@ -30,132 +31,158 @@ class PatientCard extends StatelessWidget {
         date != null && DateTime.now().difference(date.toLocal()) > _staleAfter;
     final staleColor = SepsisColors.forLevel('surveillance');
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: SepsisColors.border),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Material(
+    return FadeSlideIn(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
           color: Colors.white,
-          child: InkWell(
-            onTap: onTap,
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(width: 5, color: color),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Lit ${patient.bed ?? '—'}',
-                                  style: const TextStyle(
-                                    color: SepsisColors.navy,
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 17,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: SepsisColors.border),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Material(
+            color: Colors.white,
+            child: InkWell(
+              onTap: onTap,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(width: 5, color: color),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Lit ${patient.bed ?? '—'}',
+                                    style: const TextStyle(
+                                      color: SepsisColors.navy,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 17,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  patient.code,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: SepsisColors.muted,
-                                    fontSize: 10,
+                                  Text(
+                                    patient.code,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: SepsisColors.muted,
+                                      fontSize: 10,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '${patient.ageLabel} · ${patient.sexLabel}',
-                                  style: const TextStyle(
-                                    color: SepsisColors.navy,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    '${patient.ageLabel} · ${patient.sexLabel}',
+                                    style: const TextStyle(
+                                      color: SepsisColors.navy,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Row(
-                                  children: [
-                                    if (stale) ...[
-                                      Icon(
-                                        Icons.schedule_rounded,
-                                        size: 11,
-                                        color: staleColor,
-                                      ),
-                                      const SizedBox(width: 3),
-                                    ],
-                                    Flexible(
-                                      child: Text(
-                                        patient.updatedLabel,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: stale
-                                              ? staleColor
-                                              : SepsisColors.muted,
-                                          fontSize: 10,
-                                          fontWeight: stale
-                                              ? FontWeight.w700
-                                              : FontWeight.w400,
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    children: [
+                                      if (stale) ...[
+                                        Icon(
+                                          Icons.schedule_rounded,
+                                          size: 11,
+                                          color: staleColor,
+                                        ),
+                                        const SizedBox(width: 3),
+                                      ],
+                                      Flexible(
+                                        child: Text(
+                                          patient.updatedLabel,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: stale
+                                                ? staleColor
+                                                : SepsisColors.muted,
+                                            fontSize: 10,
+                                            fontWeight: stale
+                                                ? FontWeight.w700
+                                                : FontWeight.w400,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          Sparkline(values: history, color: color),
-                          const SizedBox(width: 12),
-                          SizedBox(
-                            width: 76,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _trendIcon(),
-                                    Text(
-                                      patient.riskLabel,
-                                      style: TextStyle(
-                                        color: color,
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 20,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Text(
-                                  patient.levelLabel,
-                                  style: TextStyle(
-                                    color: color,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
+                                    ],
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: SepsisColors.muted,
-                            size: 20,
-                          ),
-                        ],
+                            Sparkline(values: history, color: color, width: 64),
+                            const SizedBox(width: 12),
+                            SizedBox(
+                              width: 84,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _trendIcon(),
+                                        Text(
+                                          patient.riskLabel,
+                                          style: TextStyle(
+                                            color: color,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 20,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          SepsisColors.iconForLevel(
+                                            patient.levelKey,
+                                          ),
+                                          size: 11,
+                                          color: color,
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          patient.levelLabel,
+                                          style: TextStyle(
+                                            color: SepsisColors.textForLevel(
+                                              patient.levelKey,
+                                            ),
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: SepsisColors.muted,
+                              size: 20,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

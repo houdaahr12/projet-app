@@ -15,24 +15,10 @@ import 'package:mobile/core/theme/colors.dart';
 import 'package:mobile/core/services/auth_service.dart';
 import 'models/patient.dart';
 import 'models/patient_alert.dart';
-
+export 'package:mobile/core/theme/colors.dart' show AppColors;
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const SepsisCareApp());
-}
-
-class AppColors {
-  static const navy = Color(0xFF12345A);
-  static const blue = Color(0xFF1976D2);
-  static const lightBlue = Color(0xFFE8F3FC);
-  static const skyBlue = Color(0xFF58A9E8);
-  static const background = Color(0xFFDCEBFF);
-  static const backgroundColor = Color(0xFFDCEBFF);
-  static const white = Colors.white;
-  static const text = Color(0xFF20364D);
-  static const grey = Color(0xFF8495A8);
-  static const green = Color(0xFF16A879);
-  static const red = Color(0xFFE45D68);
 }
 
 class SepsisCareApp extends StatelessWidget {

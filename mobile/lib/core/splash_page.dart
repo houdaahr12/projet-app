@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:mobile/main.dart'; // gives access to AppEntry
 import 'package:mobile/core/services/biometric_service.dart';
 import 'package:mobile/core/services/auth_service.dart';
+import 'package:mobile/core/brand.dart';
+import 'package:mobile/core/theme/colors.dart';
+import 'package:mobile/shared/widgets/sepsis_logo.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -142,24 +145,17 @@ class _SplashPageState extends State<SplashPage>
   }
 
   @override
+   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF1E3A8A), Color(0xFF2563EB), Color(0xFF38BDF8)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
+      backgroundColor: SepsisColors.navy,
+      body: SizedBox.expand(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
-                final s = _scale.value;
                 final dx = _shift.value;
                 return SizedBox(
                   width: double.infinity,
@@ -167,36 +163,17 @@ class _SplashPageState extends State<SplashPage>
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      // ECG line, anchored to the heart's current position
+                      // Ligne ECG, ancrée sur la position actuelle de l'icône
                       CustomPaint(
                         size: Size.infinite,
                         painter: _EcgPainter(_line.value, dx),
                       ),
-                      // The heart, sliding left (drawn on top of the line)
+                      // L'icône : battements, puis glissement vers la gauche
                       Transform.translate(
                         offset: Offset(dx, 0),
-                        child: Container(
-                          width: 170,
-                          height: 170,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.white.withValues(alpha: 0.25),
-                                blurRadius: 50 * s,
-                                spreadRadius: 12 * s,
-                              ),
-                            ],
-                          ),
-                          child: Transform.scale(
-                            scale: s,
-                            child: const Icon(
-                              Icons.favorite,
-                              color: Colors.white,
-                              size: 130,
-                            ),
-                          ),
+                        child: Transform.scale(
+                          scale: _scale.value,
+                          child: const SepsisCareMark(size: 112, inverted: true),
                         ),
                       ),
                     ],
@@ -209,19 +186,19 @@ class _SplashPageState extends State<SplashPage>
               opacity: _textFade,
               child: const Column(
                 children: [
-                  Text(
-                    'SepsisCare',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 34,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2,
+                  SepsisCareWordmark(fontSize: 34, onDark: true),
+                  SizedBox(height: 10),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 32),
+                    child: Text(
+                      appSlogan,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: SepsisColors.mint,
+                        fontSize: 14,
+                        height: 1.4,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Votre santé, notre priorité',
-                    style: TextStyle(color: Colors.white70, fontSize: 15),
                   ),
                 ],
               ),
@@ -231,7 +208,7 @@ class _SplashPageState extends State<SplashPage>
       ),
     );
   }
-}
+  }
 
 /// Draws the heartbeat line coming out of the right side of the heart.
 class _EcgPainter extends CustomPainter {
@@ -259,13 +236,11 @@ class _EcgPainter extends CustomPainter {
     return path;
   }
 
-  @override
+   @override
   void paint(Canvas canvas, Size size) {
     if (progress <= 0) return;
 
-    // Starts behind the heart, so it seems to come out of it
     const startX = 50.0;
-    // The origin moves with the heart, so the line must run a bit further
     final endX = size.width / 2 - shiftX;
 
     final path = _buildPath(startX, endX);
@@ -276,9 +251,13 @@ class _EcgPainter extends CustomPainter {
     final drawn = metric.extractPath(0, length);
     final tip = metric.getTangentForOffset(length)!.position;
 
-    // The line fades out toward the right edge of the screen
+    // La ligne s'estompe vers le bord droit de l'écran
     final shader = LinearGradient(
-      colors: [Colors.white, Colors.white, Colors.white.withValues(alpha: 0.1)],
+      colors: [
+        SepsisColors.mint,
+        SepsisColors.mint,
+        SepsisColors.mint.withValues(alpha: 0.1),
+      ],
       stops: const [0.0, 0.5, 1.0],
     ).createShader(Rect.fromLTRB(startX, -60, endX, 60));
 
@@ -289,24 +268,12 @@ class _EcgPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    final glowPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.35)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 9
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
-
-    final dotPaint = Paint()..color = Colors.white;
-
     canvas.save();
-    // Origin follows the heart as it slides left
     canvas.translate(size.width / 2 + shiftX, size.height / 2);
-
-    canvas.drawPath(drawn, glowPaint);
     canvas.drawPath(drawn, linePaint);
-    if (progress < 1) canvas.drawCircle(tip, 4.5, dotPaint);
-
+    if (progress < 1) {
+      canvas.drawCircle(tip, 4.5, Paint()..color = Colors.white);
+    }
     canvas.restore();
   }
 

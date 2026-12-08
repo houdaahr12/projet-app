@@ -12,24 +12,37 @@ class SepsisCareBottomNav extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => DecoratedBox(
     decoration: const BoxDecoration(
-      color: Colors.white,
+      color: SepsisColors.surface,
       border: Border(top: BorderSide(color: SepsisColors.border)),
     ),
     child: SafeArea(
       top: false,
       child: NavigationBar(
-        height: 66,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFE5F3F1),
         selectedIndex: currentIndex,
         onDestinationSelected: (i) => _go(context, i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Accueil'),
-          NavigationDestination(icon: Icon(Icons.notifications_none_rounded), selectedIcon: Icon(Icons.notifications_rounded), label: 'Alertes'),
-          NavigationDestination(icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups_rounded), label: 'Patients'),
-          NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Profil'),
+          NavigationDestination(
+            icon: Icon(Icons.space_dashboard_outlined),
+            selectedIcon: Icon(Icons.space_dashboard_rounded),
+            label: 'Accueil',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.notifications_none_rounded),
+            selectedIcon: Icon(Icons.notifications_rounded),
+            label: 'Alertes',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bed_outlined),
+            selectedIcon: Icon(Icons.bed_rounded),
+            label: 'Patients',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Profil',
+          ),
         ],
       ),
     ),

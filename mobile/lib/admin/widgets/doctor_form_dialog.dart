@@ -161,18 +161,18 @@ class _DoctorFormDialogState extends State<DoctorFormDialog> {
         onTap: loading
             ? null
             : () => setState(() {
-                  sexe = valeur;
-                  sexeErreur = false;
-                }),
+                sexe = valeur;
+                sexeErreur = false;
+              }),
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
           decoration: BoxDecoration(
-            color: selectionne ? AppColors.lightBlue : const Color(0xFFF5F9FD),
+            color: selectionne ? AppColors.lightBlue : AppColors.background,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selectionne
                   ? AppColors.blue
-                  : (sexeErreur ? AppColors.red : const Color(0xFFDCE7F3)),
+                  : (sexeErreur ? AppColors.red : AppColors.border),
               width: selectionne ? 1.8 : 1,
             ),
           ),
@@ -233,13 +233,7 @@ class _DoctorFormDialogState extends State<DoctorFormDialog> {
   Widget entete() {
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 20, 10, 20),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.navy, AppColors.blue],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
+      color: AppColors.navy,
       child: Row(
         children: [
           Container(
@@ -372,9 +366,9 @@ class _DoctorFormDialogState extends State<DoctorFormDialog> {
                         Container(
                           margin: const EdgeInsets.only(bottom: 18),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF5F9FD),
+                            color: AppColors.background,
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: const Color(0xFFDCE7F3)),
+                            border: Border.all(color: AppColors.border),
                           ),
                           child: SwitchListTile(
                             activeThumbColor: AppColors.blue,
@@ -407,9 +401,7 @@ class _DoctorFormDialogState extends State<DoctorFormDialog> {
                                   vertical: 15,
                                 ),
                                 foregroundColor: AppColors.navy,
-                                side: const BorderSide(
-                                  color: Color(0xFFDCE7F3),
-                                ),
+                                side: const BorderSide(color: AppColors.border),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),

@@ -1,11 +1,11 @@
 {
-    "name": "mobile",
-    "short_name": "mobile",
+    "name": "SepsisCare",
+    "short_name": "SepsisCare",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F6F5EF",
+    "theme_color": "#2F7774",
+    "description": "Surveillance intelligente du risque de sepsis en réanimation.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

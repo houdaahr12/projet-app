@@ -9,13 +9,7 @@ class SepsisUI {
   static BoxDecoration card({double radius = 20}) => BoxDecoration(
     color: SepsisColors.surface,
     borderRadius: BorderRadius.circular(radius),
-    boxShadow: [
-      BoxShadow(
-        color: SepsisColors.navy.withOpacity(.07),
-        blurRadius: 18,
-        offset: const Offset(0, 6),
-      ),
-    ],
+    border: Border.all(color: SepsisColors.border),
   );
 
   static const gradient = LinearGradient(

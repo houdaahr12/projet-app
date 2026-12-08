@@ -1,6 +1,8 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
+
+import 'package:mobile/core/theme/colors.dart';
+import 'package:mobile/shared/widgets/motion.dart';
+import 'package:mobile/shared/widgets/sepsis_logo.dart';
 
 class LoginForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
@@ -27,30 +29,12 @@ class LoginForm extends StatelessWidget {
     this.onBiometricLogin,
   });
 
-  static const _erreurClaire = Color(0xFFFFB4B4);
-
-  InputDecoration _decoration(String hint, IconData icon, {Widget? suffix}) {
-    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(30),
-      borderSide: BorderSide(color: c, width: w),
-    );
-
-    final normal = border(Colors.white.withValues(alpha: 0.22));
-
+  InputDecoration _decoration(String label, IconData icon, {Widget? suffix}) {
     return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.75)),
-      prefixIcon: Icon(icon, color: Colors.white70),
+      labelText: label,
+      prefixIcon: Icon(icon, color: SepsisColors.muted, size: 21),
       suffixIcon: suffix,
-      filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.14),
-      contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
-      border: normal,
-      enabledBorder: normal,
-      focusedBorder: border(Colors.white, 1.5),
-      errorBorder: border(_erreurClaire),
-      focusedErrorBorder: border(_erreurClaire, 1.5),
-      errorStyle: const TextStyle(color: _erreurClaire),
+      fillColor: SepsisColors.canvas,
     );
   }
 
@@ -58,210 +42,171 @@ class LoginForm extends StatelessWidget {
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: BackdropFilter(
-          // Effet verre dépoli : floute la photo derrière la carte
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(28, 30, 28, 24),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-            ),
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Image.asset(
-                    'assets/images/sepsis_logo.jpg',
-                    width: 96,
-                    height: 96,
+      child: FadeSlideIn(
+        dy: 24,
+        duration: const Duration(milliseconds: 550),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(26, 28, 26, 22),
+          decoration: BoxDecoration(
+            color: SepsisColors.surface,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .18),
+                blurRadius: 40,
+                offset: const Offset(0, 18),
+              ),
+            ],
+          ),
+          child: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(child: SepsisCareLogo()),
+                const SizedBox(height: 26),
+                const Text(
+                  'Connexion',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                    color: SepsisColors.navy,
                   ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Bienvenue',
-                    style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Accédez à votre espace sécurisé',
+                  style: TextStyle(fontSize: 13, color: SepsisColors.muted),
+                ),
+                const SizedBox(height: 22),
+                TextFormField(
+                  controller: identifiantController,
+                  textInputAction: TextInputAction.next,
+                  decoration: _decoration(
+                    'Identifiant',
+                    Icons.person_outline_rounded,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'SepsisCare · Accès sécurisé',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Colors.white.withValues(alpha: 0.85),
-                    ),
-                  ),
-                  const SizedBox(height: 26),
-                  TextFormField(
-                    controller: identifiantController,
-                    textInputAction: TextInputAction.next,
-                    cursorColor: Colors.white,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: _decoration(
-                      'Identifiant',
-                      Icons.person_outline,
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Saisissez votre identifiant';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: passwordController,
-                    obscureText: obscurePassword,
-                    cursorColor: Colors.white,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: _decoration(
-                      'Mot de passe',
-                      Icons.lock_outline,
-                      suffix: IconButton(
-                        tooltip: obscurePassword
-                            ? 'Afficher le mot de passe'
-                            : 'Masquer le mot de passe',
-                        onPressed: onToggleObscure,
-                        icon: Icon(
-                          obscurePassword
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          color: Colors.white70,
-                        ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Saisissez votre identifiant';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: passwordController,
+                  obscureText: obscurePassword,
+                  decoration: _decoration(
+                    'Mot de passe',
+                    Icons.lock_outline_rounded,
+                    suffix: IconButton(
+                      tooltip: obscurePassword
+                          ? 'Afficher le mot de passe'
+                          : 'Masquer le mot de passe',
+                      onPressed: onToggleObscure,
+                      icon: Icon(
+                        obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: SepsisColors.muted,
                       ),
                     ),
-                    onFieldSubmitted: (_) => onSubmit(),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Saisissez votre mot de passe';
-                      }
-                      return null;
-                    },
                   ),
-                  if (erreur != null) ...[
-                    const SizedBox(height: 18),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFB3261E).withValues(alpha: 0.30),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: _erreurClaire.withValues(alpha: 0.6),
-                        ),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.info_outline_rounded,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              erreur!,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 13,
-                                height: 1.4,
-                              ),
+                  onFieldSubmitted: (_) => onSubmit(),
+                  validator: (value) {
+                    if (value == null || value.isEmpty) {
+                      return 'Saisissez votre mot de passe';
+                    }
+                    return null;
+                  },
+                ),
+                // La bannière d'erreur apparaît en s'agrandissant en douceur
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOut,
+                  alignment: Alignment.topCenter,
+                  child: erreur == null
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: SepsisColors.highSoft,
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  // Bouton en dégradé bleu
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF1565C0), Color(0xFF42A5F5)],
-                      ),
-                      borderRadius: BorderRadius.circular(30),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF1976D2).withValues(alpha: 0.5),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: ElevatedButton(
-                      onPressed: loading ? null : onSubmit,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        disabledBackgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        foregroundColor: Colors.white,
-                        disabledForegroundColor: Colors.white70,
-                        minimumSize: const Size.fromHeight(54),
-                        shape: const StadiumBorder(),
-                      ),
-                      child: loading
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'SE CONNECTER',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 1,
+                                const Icon(
+                                  Icons.error_outline_rounded,
+                                  color: SepsisColors.highText,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    erreur!,
+                                    style: const TextStyle(
+                                      color: SepsisColors.highText,
+                                      fontSize: 12.5,
+                                      height: 1.4,
+                                    ),
                                   ),
                                 ),
-                                SizedBox(width: 10),
-                                Icon(Icons.arrow_forward_rounded, size: 20),
                               ],
                             ),
-                    ),
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 22),
+                FilledButton(
+                  onPressed: loading ? null : onSubmit,
+                  style: FilledButton.styleFrom(
+                    disabledBackgroundColor:
+                        SepsisColors.teal.withValues(alpha: .75),
+                    disabledForegroundColor: Colors.white,
                   ),
-
-                  if (onBiometricLogin != null) ...[
-                    const SizedBox(height: 14),
-                    TextButton.icon(
-                      onPressed: loading ? null : onBiometricLogin,
-                      icon: const Icon(
-                        Icons.fingerprint,
-                        color: Colors.white,
-                        size: 28,
-                      ),
-                      label: const Text(
-                        "Utiliser l'empreinte",
-                        style: TextStyle(color: Colors.white),
-                      ),
-                    ),
-                  ],
-
-                  // 👆 END FINGERPRINT BUTTON
-                  const SizedBox(height: 20),
-
-                  Text(
-                    "Compte créé par l'administrateur de votre service",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: Colors.white.withValues(alpha: 0.75),
-                    ),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: loading
+                        ? const SizedBox(
+                            key: ValueKey('loading'),
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2.2,
+                            ),
+                          )
+                        : const Row(
+                            key: ValueKey('label'),
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('Se connecter'),
+                              SizedBox(width: 8),
+                              Icon(Icons.arrow_forward_rounded, size: 18),
+                            ],
+                          ),
+                  ),
+                ),
+                if (onBiometricLogin != null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: loading ? null : onBiometricLogin,
+                    icon: const Icon(Icons.fingerprint_rounded, size: 24),
+                    label: const Text("Utiliser l'empreinte"),
                   ),
                 ],
-              ),
+                const SizedBox(height: 18),
+                const Text(
+                  "Compte créé par l'administrateur de votre service",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11.5, color: SepsisColors.muted),
+                ),
+              ],
             ),
           ),
         ),

@@ -13,6 +13,8 @@ import 'package:mobile/shared/utils/level_change_notifier.dart';
 import 'package:mobile/shared/utils/score_history.dart';
 import 'package:mobile/shared/widgets/section_title.dart';
 import 'package:mobile/medecin/pages/add_patient_page.dart';
+import 'package:mobile/shared/widgets/motion.dart';
+import 'package:mobile/shared/widgets/sepsis_logo.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.userName = ''});
@@ -320,69 +322,59 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   // ───────────────────────── Header ─────────────────────────
-
-  Widget _header() => Row(
+  Widget _header() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Image.asset('assets/images/sepsis_logo.jpg', height: 42),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Bonjour${_doctorName.isEmpty ? '' : ', ${_capitalize(_doctorName)}'}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 21,
-                height: 1.2,
-                color: SepsisColors.navy,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Row(
-              children: [
-                Icon(
-                  Icons.circle,
-                  size: 7,
-                  color: _error == null ? SepsisColors.low : SepsisColors.high,
-                ),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(
-                    '${_today()} · ${_updatedText()}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: _error == null
-                          ? SepsisColors.muted
-                          : SepsisColors.high,
-                      fontWeight: _error == null
-                          ? FontWeight.w500
-                          : FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+      Row(
+        children: [
+          const SepsisCareLogo(compact: true),
+          const Spacer(),
+          _roundAction(
+            Icons.notifications_none_rounded,
+            () => Navigator.pushNamed(context, '/alerts'),
+            count: _newAlertCount,
+          ),
+          const SizedBox(width: 8),
+          _roundAction(Icons.refresh_rounded, () => _refresh()),
+        ],
+      ),
+      const SizedBox(height: 20),
+      Text(
+        'Bonjour${_doctorName.isEmpty ? '' : ', ${_capitalize(_doctorName)}'}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 22,
+          height: 1.2,
+          color: SepsisColors.navy,
+          fontWeight: FontWeight.w600,
         ),
       ),
-      _roundAction(
-        Icons.notifications_none_rounded,
-        () => Navigator.pushNamed(context, '/alerts'),
-        count: _newAlertCount,
-      ),
-      IconButton(
-        tooltip: 'Actualiser',
-        onPressed: () => _refresh(),
-        icon: const Icon(Icons.refresh_rounded, color: SepsisColors.navy),
+      const SizedBox(height: 4),
+      Row(
+        children: [
+          PulseDot(
+            color: _error == null ? SepsisColors.low : SepsisColors.high,
+            size: 7,
+            active: _error == null,
+          ),
+          const SizedBox(width: 2),
+          Flexible(
+            child: Text(
+              '${_today()} · ${_updatedText()}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: _error == null ? SepsisColors.muted : SepsisColors.highText,
+                fontWeight: _error == null ? FontWeight.w500 : FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     ],
   );
-
   Widget _roundAction(
     IconData icon,
     VoidCallback onTap, {
@@ -439,7 +431,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       children: [
         const Icon(
           Icons.cloud_off_outlined,
-          color: SepsisColors.high,
+          color: SepsisColors.highText,
           size: 20,
         ),
         const SizedBox(width: 9),
@@ -447,7 +439,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: Text(
             _error!,
             style: const TextStyle(
-              color: SepsisColors.high,
+              color: SepsisColors.highText,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -459,133 +451,146 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   );
 
   // ───────────────────────── Counters ─────────────────────────
-
-  /// Tapping opens the Patients page already filtered on this level.
-  Widget _metric(String label, int value, String levelKey) {
-    final color = SepsisColors.forLevel(levelKey);
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(15),
-        onTap: () =>
-            Navigator.pushNamed(context, '/patients', arguments: levelKey),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: BoxDecoration(
-            color: SepsisColors.softForLevel(levelKey),
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$value',
-                style: TextStyle(
-                  fontSize: 26,
-                  color: color,
-                  fontWeight: FontWeight.w900,
-                  height: 1,
+Widget _metric(String label, int value, String levelKey) {
+  final isZero = value == 0;
+  final color = isZero ? SepsisColors.muted : SepsisColors.forLevel(levelKey);
+  final textColor =
+      isZero ? SepsisColors.muted : SepsisColors.textForLevel(levelKey);
+  return Expanded(
+    child: InkWell(
+      borderRadius: BorderRadius.circular(15),
+      onTap: () =>
+          Navigator.pushNamed(context, '/patients', arguments: levelKey),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: isZero ? Colors.white : SepsisColors.softForLevel(levelKey),
+          borderRadius: BorderRadius.circular(15),
+          border: isZero ? Border.all(color: SepsisColors.border) : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CountUp(
+                  value: value,
+                  style: TextStyle(
+                    fontSize: 26,
+                    color: textColor,
+                    fontWeight: FontWeight.w600,
+                    height: 1,
+                  ),
                 ),
+                const Spacer(),
+                Icon(SepsisColors.iconForLevel(levelKey), size: 18, color: color),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: textColor,
+                fontWeight: FontWeight.w600,
               ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-    );
-  }
-
+    ),
+  );
+}
   // ───────────────────────── Priority alert ─────────────────────────
 
   /// Shows BOTH the score at alert time and the patient's current state,
   /// so an old open alert can't be mistaken for the current situation.
-  Widget _priorityCard(PatientAlert alert) {
+    Widget _priorityCard(PatientAlert alert) {
     final patient = alert.patient;
-    final nowColor = SepsisColors.forLevel(patient.levelKey);
+    final nowColor = SepsisColors.textForLevel(patient.levelKey);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: SepsisColors.highSoft,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: SepsisColors.high.withOpacity(.25)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: SepsisColors.high.withValues(alpha: .25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.warning_amber_rounded,
-                color: SepsisColors.high,
-                size: 18,
+              Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.warning_amber_rounded,
+                  color: SepsisColors.highText,
+                  size: 17,
+                ),
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: 9),
               Expanded(
                 child: Text(
                   'Alerte ${alert.statusLabel.toLowerCase()} · ${alert.createdLabel}',
                   style: const TextStyle(
-                    color: SepsisColors.high,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    color: SepsisColors.highText,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Text(
             'Lit ${patient.bed ?? '—'}',
             style: const TextStyle(
               color: SepsisColors.navy,
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
+              fontSize: 24,
+              height: 1.1,
+              fontWeight: FontWeight.w600,
             ),
           ),
+          const SizedBox(height: 2),
           Text(
             '${patient.code} · ${patient.ageLabel} · ${patient.sexLabel}',
-            style: const TextStyle(color: SepsisColors.muted, fontSize: 10),
+            style: const TextStyle(color: SepsisColors.muted, fontSize: 11),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Row(
             children: [
-              _scoreBlock('À l’alerte', alert.riskLabel, SepsisColors.high),
+              _scoreBlock('À l’alerte', alert.riskLabel, SepsisColors.highText),
               const SizedBox(width: 10),
               _scoreBlock(
                 'Maintenant',
                 '${patient.riskLabel} · ${patient.levelLabel}',
                 nowColor,
+                icon: SepsisColors.iconForLevel(patient.levelKey),
               ),
             ],
           ),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
-            child: OutlinedButton(
+            child: FilledButton(
               onPressed: () => Navigator.pushNamed(
                 context,
                 '/alert-details',
                 arguments: alert,
               ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: SepsisColors.high,
-                side: BorderSide(color: SepsisColors.high.withOpacity(.45)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              style: FilledButton.styleFrom(
+                backgroundColor: SepsisColors.highText,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(64, 46),
               ),
-              child: const Text(
-                'Consulter les détails',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
+              child: const Text('Consulter les détails'),
             ),
           ),
         ],
@@ -593,7 +598,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _scoreBlock(String label, String value, Color color) => Expanded(
+  Widget _scoreBlock(
+    String label,
+    String value,
+    Color color, {
+    IconData? icon,
+  }) => Expanded(
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -605,24 +615,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         children: [
           Text(
             label,
-            style: const TextStyle(color: SepsisColors.muted, fontSize: 10),
+            style: const TextStyle(color: SepsisColors.muted, fontSize: 10.5),
           ),
           const SizedBox(height: 3),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color,
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-            ),
+          Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 14, color: color),
+                const SizedBox(width: 4),
+              ],
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     ),
   );
-
   Widget _noAlertCard() => Container(
     padding: const EdgeInsets.all(17),
     decoration: BoxDecoration(

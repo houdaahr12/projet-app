@@ -79,7 +79,7 @@ class _DoctorProfilePageState extends State<DoctorProfilePage> {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              gradient: SepsisUI.gradient,
+              color: SepsisColors.navy,
               borderRadius: BorderRadius.circular(26),
             ),
             child: Column(

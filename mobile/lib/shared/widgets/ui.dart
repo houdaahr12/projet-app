@@ -9,9 +9,7 @@ String initialesDe(String nom) {
       .split(RegExp(r'\s+'))
       .where(
         (m) =>
-            m.isNotEmpty &&
-            m.toLowerCase() != 'dr' &&
-            m.toLowerCase() != 'dr.',
+            m.isNotEmpty && m.toLowerCase() != 'dr' && m.toLowerCase() != 'dr.',
       )
       .toList();
 
@@ -147,10 +145,10 @@ InputDecoration fieldDecoration(
     prefixIcon: Icon(icon, color: AppColors.blue, size: 21),
     suffixIcon: suffix,
     filled: true,
-    fillColor: const Color(0xFFF5F9FD),
+    fillColor: AppColors.background,
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-    border: border(const Color(0xFFDCE7F3)),
-    enabledBorder: border(const Color(0xFFDCE7F3)),
+    border: border(AppColors.border),
+    enabledBorder: border(AppColors.border),
     focusedBorder: border(AppColors.blue, 1.6),
     errorBorder: border(AppColors.red),
     focusedErrorBorder: border(AppColors.red, 1.6),

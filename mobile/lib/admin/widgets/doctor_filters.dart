@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'package:mobile/main.dart';
@@ -15,11 +14,7 @@ class StatusFilterBar extends StatelessWidget {
     required this.onChanged,
   });
 
-  Widget _segment(
-    String label,
-    FiltreStatut value,
-    IconData icon,
-  ) {
+  Widget _segment(String label, FiltreStatut value, IconData icon) {
     final selected = filtre == value;
 
     return Expanded(
@@ -28,10 +23,7 @@ class StatusFilterBar extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 250),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 7,
-            vertical: 11,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 11),
           decoration: BoxDecoration(
             color: selected ? AppColors.blue : Colors.transparent,
             borderRadius: BorderRadius.circular(22),
@@ -79,7 +71,7 @@ class StatusFilterBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFE1EAF4)),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
             color: AppColors.navy.withValues(alpha: 0.025),
@@ -90,10 +82,16 @@ class StatusFilterBar extends StatelessWidget {
       child: Row(
         children: [
           _segment('Tous', FiltreStatut.tous, Icons.groups_rounded),
-          _segment('Actifs', FiltreStatut.actifs,
-              Icons.check_circle_outline_rounded),
-          _segment('Inactifs', FiltreStatut.inactifs,
-              Icons.pause_circle_outline_rounded),
+          _segment(
+            'Actifs',
+            FiltreStatut.actifs,
+            Icons.check_circle_outline_rounded,
+          ),
+          _segment(
+            'Inactifs',
+            FiltreStatut.inactifs,
+            Icons.pause_circle_outline_rounded,
+          ),
         ],
       ),
     );
@@ -131,22 +129,13 @@ class DoctorSearchBar extends StatelessWidget {
         onChanged: onChanged,
         decoration: InputDecoration(
           hintText: 'Rechercher par nom, identifiant ou email...',
-          hintStyle: const TextStyle(
-            color: AppColors.grey,
-            fontSize: 12,
-          ),
-          prefixIcon: const Icon(
-            Icons.search_rounded,
-            color: AppColors.blue,
-          ),
+          hintStyle: const TextStyle(color: AppColors.grey, fontSize: 12),
+          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.blue),
           suffixIcon: controller.text.isEmpty
               ? null
               : IconButton(
                   onPressed: onClear,
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: AppColors.grey,
-                  ),
+                  icon: const Icon(Icons.close_rounded, color: AppColors.grey),
                 ),
           filled: true,
           fillColor: Colors.white,
@@ -160,14 +149,11 @@ class DoctorSearchBar extends StatelessWidget {
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(25),
-            borderSide: const BorderSide(color: Color(0xFFE5ECF5)),
+            borderSide: const BorderSide(color: AppColors.border),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(25),
-            borderSide: const BorderSide(
-              color: AppColors.blue,
-              width: 1.5,
-            ),
+            borderSide: const BorderSide(color: AppColors.blue, width: 1.5),
           ),
         ),
       ),

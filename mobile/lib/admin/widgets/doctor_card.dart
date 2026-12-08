@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'package:mobile/main.dart';
@@ -84,19 +83,17 @@ class _DoctorCardState extends State<DoctorCard> {
           duration: const Duration(milliseconds: 250),
           curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
-            color: hovered ? const Color(0xFFF5FAFF) : Colors.white,
+            color: hovered ? AppColors.lightBlue : Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: hovered
                   ? AppColors.skyBlue.withValues(alpha: 0.65)
-                  : const Color(0xFFE1EAF4),
+                  : AppColors.border,
               width: hovered ? 1.5 : 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: AppColors.blue.withValues(
-                  alpha: hovered ? 0.13 : 0.055,
-                ),
+                color: AppColors.blue.withValues(alpha: hovered ? 0.13 : 0.055),
                 blurRadius: hovered ? 22 : 12,
                 offset: Offset(0, hovered ? 9 : 4),
               ),
@@ -270,8 +267,7 @@ class _AnimatedDoctorButton extends StatefulWidget {
   });
 
   @override
-  State<_AnimatedDoctorButton> createState() =>
-      _AnimatedDoctorButtonState();
+  State<_AnimatedDoctorButton> createState() => _AnimatedDoctorButtonState();
 }
 
 class _AnimatedDoctorButtonState extends State<_AnimatedDoctorButton> {
@@ -298,19 +294,14 @@ class _AnimatedDoctorButtonState extends State<_AnimatedDoctorButton> {
             onTap: widget.onTap,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 5,
-                vertical: 10,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
               decoration: BoxDecoration(
                 color: active
                     ? widget.color.withValues(alpha: 0.15)
                     : widget.color.withValues(alpha: 0.045),
                 borderRadius: BorderRadius.circular(11),
                 border: Border.all(
-                  color: widget.color.withValues(
-                    alpha: active ? 0.8 : 0.35,
-                  ),
+                  color: widget.color.withValues(alpha: active ? 0.8 : 0.35),
                 ),
               ),
               child: Row(
@@ -356,15 +347,14 @@ class DoctorWavePainter extends CustomPainter {
     final path = Path()
       ..moveTo(0, 19)
       ..cubicTo(
-        size.width * 0.20, -4,
-        size.width * 0.30, 39,
-        size.width * 0.52, 19,
+        size.width * 0.20,
+        -4,
+        size.width * 0.30,
+        39,
+        size.width * 0.52,
+        19,
       )
-      ..cubicTo(
-        size.width * 0.72, 0,
-        size.width * 0.82, 38,
-        size.width, 15,
-      )
+      ..cubicTo(size.width * 0.72, 0, size.width * 0.82, 38, size.width, 15)
       ..lineTo(size.width, size.height)
       ..lineTo(0, size.height)
       ..close();

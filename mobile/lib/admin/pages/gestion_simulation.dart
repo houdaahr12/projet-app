@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
-import '../../main.dart';
+import 'package:mobile/core/theme/colors.dart';
 import '../../core/services/api_service.dart';
 class GestionSimulation extends StatefulWidget {
   const GestionSimulation({super.key});
@@ -143,7 +142,7 @@ class _GestionSimulationState extends State<GestionSimulation> {
     final total = _n('patients_test_total');
     final admitted = _n('patients_admis');
     final progress = total == 0 ? 0.0 : (admitted / total).clamp(0.0, 1.0);
-    final color = _running ? AppColors.green : const Color(0xFFD69A36);
+    final color = _running ? AppColors.green : SepsisColors.mid;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -230,7 +229,7 @@ class _GestionSimulationState extends State<GestionSimulation> {
                 icon: Icons.pause_rounded,
                 label: 'Pause',
                 hint: 'Arrête l’horloge',
-                color: const Color(0xFFD69A36),
+                color: SepsisColors.mid,
                 onTap: free && _running
                     ? () => _run(
                           ApiService.simulationPause,
@@ -280,7 +279,7 @@ class _GestionSimulationState extends State<GestionSimulation> {
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFEFF1),
+          color: SepsisColors.highSoft,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppColors.red.withValues(alpha: .3)),
         ),

@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,6 +12,8 @@ import 'package:mobile/admin/widgets/doctor_form_dialog.dart';
 import 'package:mobile/admin/widgets/stat_card.dart';
 import 'package:mobile/shared/widgets/ui.dart';
 import 'package:mobile/auth/login_admin.dart';
+import 'package:mobile/shared/widgets/sepsis_logo.dart';
+
 import 'gestion_simulation.dart';
 
 class GestionMedecins extends StatefulWidget {
@@ -47,7 +48,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
     super.dispose();
   }
 
-  // DONNEES 
+  // DONNEES
 
   List<Doctor> get visibles {
     switch (filtre) {
@@ -64,8 +65,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
 
   int get nbTous => stats?.total ?? doctors.length;
 
-  int get nbActifs =>
-      stats?.actifs ?? doctors.where((d) => d.actif).length;
+  int get nbActifs => stats?.actifs ?? doctors.where((d) => d.actif).length;
 
   int get nbInactifs =>
       stats?.inactifs ?? doctors.where((d) => !d.actif).length;
@@ -97,8 +97,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
 
       final message = e.toString();
 
-      if (message.contains('Session expirée') ||
-          message.contains('401')) {
+      if (message.contains('Session expirée') || message.contains('401')) {
         await logout();
         return;
       }
@@ -107,7 +106,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
     }
   }
 
-  //  RECHERCHE 
+  //  RECHERCHE
 
   void onSearchChanged(String value) {
     setState(() {});
@@ -177,7 +176,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
     });
   }
 
-  //  MESSAGES 
+  //  MESSAGES
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -185,9 +184,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
         content: Text(message),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.navy,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -201,14 +198,12 @@ class _GestionMedecinsState extends State<GestionMedecins> {
 
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(
-        builder: (_) => const LoginAdmin(),
-      ),
+      MaterialPageRoute(builder: (_) => const LoginAdmin()),
       (route) => false,
     );
   }
 
-  // FORMULAIRE 
+  // FORMULAIRE
 
   Future<void> openDoctorForm({Doctor? doctor}) async {
     final result = await showGeneralDialog<bool>(
@@ -218,9 +213,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
       barrierColor: Colors.black.withValues(alpha: 0.45),
       transitionDuration: const Duration(milliseconds: 300),
       pageBuilder: (context, animation, secondaryAnimation) {
-        return Center(
-          child: DoctorFormDialog(doctor: doctor),
-        );
+        return Center(child: DoctorFormDialog(doctor: doctor));
       },
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         final curved = CurvedAnimation(
@@ -231,10 +224,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
         return FadeTransition(
           opacity: animation,
           child: ScaleTransition(
-            scale: Tween<double>(
-              begin: 0.88,
-              end: 1,
-            ).animate(curved),
+            scale: Tween<double>(begin: 0.88, end: 1).animate(curved),
             child: child,
           ),
         );
@@ -254,16 +244,14 @@ class _GestionMedecinsState extends State<GestionMedecins> {
     }
   }
 
-  //  DESACTIVATION 
+  //  DESACTIVATION
 
   Future<void> deactivateDoctor(Doctor doctor) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         icon: const Icon(
           Icons.warning_amber_rounded,
           color: AppColors.red,
@@ -271,10 +259,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
         ),
         title: const Text(
           'Désactiver le médecin ?',
-          style: TextStyle(
-            color: AppColors.navy,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: AppColors.navy, fontWeight: FontWeight.bold),
         ),
         content: Text(
           'Voulez-vous vraiment désactiver le compte de ${doctor.nom} ?',
@@ -287,9 +272,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.red,
-            ),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.red),
             child: const Text('Désactiver'),
           ),
         ],
@@ -312,7 +295,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
     }
   }
 
-  //  REACTIVATION 
+  //  REACTIVATION
 
   Future<void> reactivateDoctor(Doctor doctor) async {
     try {
@@ -339,19 +322,16 @@ class _GestionMedecinsState extends State<GestionMedecins> {
     }
   }
 
-  //  ETAT VIDE 
+  //  ETAT VIDE
 
   Widget etatVide() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        vertical: 45,
-        horizontal: 20,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 45, horizontal: 20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE1EAF4)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         children: [
@@ -380,10 +360,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
           const Text(
             'Essayez de modifier votre recherche ou vos filtres.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.grey,
-            ),
+            style: TextStyle(fontSize: 12, color: AppColors.grey),
           ),
           const SizedBox(height: 18),
           FilledButton.icon(
@@ -396,7 +373,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
     );
   }
 
-  //  GRILLE 
+  //  GRILLE
 
   Widget grille() {
     final items = visibles;
@@ -410,15 +387,14 @@ class _GestionMedecinsState extends State<GestionMedecins> {
         final colonnes = w >= 1050
             ? 4
             : w >= 760
-                ? 3
-                : w >= 480
-                    ? 2
-                    : 1;
+            ? 3
+            : w >= 480
+            ? 2
+            : 1;
 
         const ecart = 14.0;
 
-        final largeur =
-            (w - (colonnes - 1) * ecart) / colonnes;
+        final largeur = (w - (colonnes - 1) * ecart) / colonnes;
 
         return Wrap(
           spacing: ecart,
@@ -459,7 +435,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
     );
   }
 
-  //  CONTENU 
+  //  CONTENU
 
   Widget content() {
     return RefreshIndicator(
@@ -478,10 +454,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DashboardBanner(
-                      compact: compact,
-                      onShowList: afficherTous,
-                    ),
+                    DashboardBanner(compact: compact, onShowList: afficherTous),
 
                     const SizedBox(height: 16),
 
@@ -496,10 +469,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
                     const SizedBox(height: 22),
 
                     if (compact) ...[
-                      StatusFilterBar(
-                        filtre: filtre,
-                        onChanged: choisirFiltre,
-                      ),
+                      StatusFilterBar(filtre: filtre, onChanged: choisirFiltre),
                       const SizedBox(height: 12),
                       DoctorSearchBar(
                         controller: searchController,
@@ -582,101 +552,48 @@ class _GestionMedecinsState extends State<GestionMedecins> {
     );
   }
 
-  // APPBAR 
+  // APPBAR
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
 
-      appBar: AppBar(
+            appBar: AppBar(
         automaticallyImplyLeading: false,
         backgroundColor: AppColors.background,
         surfaceTintColor: AppColors.background,
         elevation: 0,
         toolbarHeight: 68,
-
-        title: Row(
+        titleSpacing: 20,
+        title: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: AppColors.blue,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.monitor_heart_rounded,
-                color: Colors.white,
-                size: 25,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Column(
+            SepsisCareMark(size: 38),
+            SizedBox(width: 10),
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'SepsisCare',
-                  style: TextStyle(
-                    color: AppColors.navy,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
-                  ),
-                ),
+                SepsisCareWordmark(fontSize: 19),
+                SizedBox(height: 2),
                 Text(
                   'Administration',
                   style: TextStyle(
                     color: AppColors.grey,
-                    fontSize: 10,
+                    fontSize: 10.5,
+                    height: 1,
                   ),
                 ),
               ],
             ),
           ],
         ),
-
         actions: [
-          IconButton(
-            tooltip: 'Actualiser',
-            onPressed: () => loadData(),
-            icon: const Icon(
-              Icons.refresh_rounded,
-              color: AppColors.navy,
-            ),
-          ),
-          const SizedBox(width: 5),
-          Container(
-            margin: const EdgeInsets.symmetric(vertical: 14),
-            width: 1,
-            color: const Color(0xFFE6EDF5),
-          ),
-          const SizedBox(width: 8),
-          const CircleAvatar(
-            radius: 17,
-            backgroundColor: AppColors.lightBlue,
-            child: Icon(
-              Icons.person_rounded,
-              color: AppColors.blue,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 8),
-          const Text(
-            'Admin',
-            style: TextStyle(
-              color: AppColors.navy,
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-          ),
           PopupMenuButton<String>(
             tooltip: 'Menu',
-            icon: const Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: AppColors.navy,
-            ),
-           onSelected: (value) {
+            offset: const Offset(0, 48),
+            onSelected: (value) {
               if (value == 'logout') logout();
               if (value == 'refresh') loadData();
               if (value == 'simulation') {
@@ -698,20 +615,6 @@ class _GestionMedecinsState extends State<GestionMedecins> {
                 ),
               ),
               const PopupMenuItem(
-                value: 'logout',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.logout_rounded,
-                      size: 19,
-                      color: AppColors.red,
-                    ),
-                    SizedBox(width: 10),
-                    Text('Déconnexion'),
-                  ],
-                ),
-              ),
-              const PopupMenuItem(
                 value: 'simulation',
                 child: Row(
                   children: [
@@ -721,9 +624,41 @@ class _GestionMedecinsState extends State<GestionMedecins> {
                   ],
                 ),
               ),
+              const PopupMenuDivider(),
+              const PopupMenuItem(
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout_rounded, size: 19, color: AppColors.red),
+                    SizedBox(width: 10),
+                    Text('Déconnexion'),
+                  ],
+                ),
+              ),
             ],
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppColors.lightBlue,
+                    child: Icon(
+                      Icons.person_rounded,
+                      color: AppColors.blue,
+                      size: 20,
+                    ),
+                  ),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: AppColors.navy,
+                  ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
         ],
       ),
 
@@ -738,9 +673,7 @@ class _GestionMedecinsState extends State<GestionMedecins> {
 
       body: loading
           ? const Center(
-              child: CircularProgressIndicator(
-                color: AppColors.blue,
-              ),
+              child: CircularProgressIndicator(color: AppColors.blue),
             )
           : content(),
     );
