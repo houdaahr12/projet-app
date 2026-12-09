@@ -220,7 +220,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return 'mis à jour ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   }
 
-  // "ahmed ben-ali" -> "Ahmed Ben-Ali"
   String _capitalize(String text) => text.toLowerCase().replaceAllMapped(
     RegExp(r'(^|[\s-])(\p{L})', unicode: true),
     (m) => '${m[1]}${m[2]!.toUpperCase()}',
@@ -375,6 +374,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ),
     ],
   );
+
   Widget _roundAction(
     IconData icon,
     VoidCallback onTap, {
@@ -451,63 +451,64 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   );
 
   // ───────────────────────── Counters ─────────────────────────
-Widget _metric(String label, int value, String levelKey) {
-  final isZero = value == 0;
-  final color = isZero ? SepsisColors.muted : SepsisColors.forLevel(levelKey);
-  final textColor =
-      isZero ? SepsisColors.muted : SepsisColors.textForLevel(levelKey);
-  return Expanded(
-    child: InkWell(
-      borderRadius: BorderRadius.circular(15),
-      onTap: () =>
-          Navigator.pushNamed(context, '/patients', arguments: levelKey),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: isZero ? Colors.white : SepsisColors.softForLevel(levelKey),
-          borderRadius: BorderRadius.circular(15),
-          border: isZero ? Border.all(color: SepsisColors.border) : null,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CountUp(
-                  value: value,
-                  style: TextStyle(
-                    fontSize: 26,
-                    color: textColor,
-                    fontWeight: FontWeight.w600,
-                    height: 1,
+  Widget _metric(String label, int value, String levelKey) {
+    final isZero = value == 0;
+    final color = isZero ? SepsisColors.muted : SepsisColors.forLevel(levelKey);
+    final textColor =
+        isZero ? SepsisColors.muted : SepsisColors.textForLevel(levelKey);
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: () =>
+            Navigator.pushNamed(context, '/patients', arguments: levelKey),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: isZero ? Colors.white : SepsisColors.softForLevel(levelKey),
+            borderRadius: BorderRadius.circular(15),
+            border: isZero ? Border.all(color: SepsisColors.border) : null,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CountUp(
+                    value: value,
+                    style: TextStyle(
+                      fontSize: 26,
+                      color: textColor,
+                      fontWeight: FontWeight.w600,
+                      height: 1,
+                    ),
                   ),
-                ),
-                const Spacer(),
-                Icon(SepsisColors.iconForLevel(levelKey), size: 18, color: color),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: textColor,
-                fontWeight: FontWeight.w600,
+                  const Spacer(),
+                  Icon(SepsisColors.iconForLevel(levelKey), size: 18, color: color),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: textColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
+
   // ───────────────────────── Priority alert ─────────────────────────
 
   /// Shows BOTH the score at alert time and the patient's current state,
   /// so an old open alert can't be mistaken for the current situation.
-    Widget _priorityCard(PatientAlert alert) {
+  Widget _priorityCard(PatientAlert alert) {
     final patient = alert.patient;
     final nowColor = SepsisColors.textForLevel(patient.levelKey);
     return Container(
@@ -642,6 +643,7 @@ Widget _metric(String label, int value, String levelKey) {
       ),
     ),
   );
+
   Widget _noAlertCard() => Container(
     padding: const EdgeInsets.all(17),
     decoration: BoxDecoration(

@@ -5,10 +5,18 @@ class SepsisCareBottomNav extends StatelessWidget {
   const SepsisCareBottomNav({super.key, required this.currentIndex});
   final int currentIndex;
 
+  // 0 Accueil · 1 Historique · 2 Alertes · 3 Patients · 4 Profil
   void _go(BuildContext context, int index) {
-    const routes = ['/home', '/alerts', '/patients', '/profile'];
     if (index == currentIndex) return;
-    Navigator.pushNamedAndRemoveUntil(context, routes[index], (route) => false);
+
+    const routes = {
+      0: '/home',
+      1: '/history',
+      2: '/alerts',
+      3: '/patients',
+      4: '/profile',
+    };
+    Navigator.pushNamedAndRemoveUntil(context, routes[index]!, (route) => false);
   }
 
   @override
@@ -27,6 +35,11 @@ class SepsisCareBottomNav extends StatelessWidget {
             icon: Icon(Icons.space_dashboard_outlined),
             selectedIcon: Icon(Icons.space_dashboard_rounded),
             label: 'Accueil',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_outlined),
+            selectedIcon: Icon(Icons.history_rounded),
+            label: 'Historique',
           ),
           NavigationDestination(
             icon: Icon(Icons.notifications_none_rounded),

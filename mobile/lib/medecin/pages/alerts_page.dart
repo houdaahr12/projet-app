@@ -138,17 +138,45 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
   }
 
   Widget _sectionHeader(String key, int count) => Padding(
-    padding: const EdgeInsets.fromLTRB(2, 10, 2, 8),
+    padding: const EdgeInsets.fromLTRB(2, 14, 2, 10),
     child: Row(
       children: [
-        Icon(Icons.circle, size: 9, color: _statusColor(key)),
-        const SizedBox(width: 7),
+        Icon(
+          key == 'nouvelle'
+              ? Icons.notifications_active_rounded
+              : key == 'prise_en_charge'
+              ? Icons.check_circle_outline_rounded
+              : Icons.visibility_rounded,
+          size: 18,
+          color: _statusColor(key),
+        ),
+        const SizedBox(width: 8),
         Text(
-          '${_statusTitles[key]} · $count',
-          style: TextStyle(
-            color: _statusColor(key),
-            fontWeight: FontWeight.w800,
-            fontSize: 12,
+          _statusTitles[key]!,
+          style: const TextStyle(
+            color: SepsisColors.navy,
+            fontWeight: FontWeight.w700,
+            fontSize: 14,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+          decoration: BoxDecoration(
+            color: key == 'nouvelle'
+                ? SepsisColors.highSoft
+                : key == 'prise_en_charge'
+                ? SepsisColors.lowSoft
+                : SepsisColors.blueLight,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            '$count',
+            style: TextStyle(
+              color: _statusColor(key),
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
       ],
@@ -157,8 +185,10 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    bottomNavigationBar: const SepsisCareBottomNav(currentIndex: 1),
+    backgroundColor: SepsisColors.canvas,
+    bottomNavigationBar: const SepsisCareBottomNav(currentIndex: 2),
     appBar: AppBar(
+      automaticallyImplyLeading: false,
       title: const Text(
         'Centre des alertes',
         style: TextStyle(fontWeight: FontWeight.w800),
@@ -175,19 +205,14 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
       onRefresh: () => _load(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
-          Text(
-            _alerts.isEmpty
-                ? 'Alertes ouvertes des patients actifs.'
-                : '${_alerts.length} alerte${_alerts.length > 1 ? 's' : ''} ouverte${_alerts.length > 1 ? 's' : ''} · les plus récentes en premier',
-            style: const TextStyle(color: SepsisColors.muted, fontSize: 13),
-          ),
+          _summaryCard(),
           if (_error != null) ...[const SizedBox(height: 14), _errorCard()],
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (_loading && _alerts.isEmpty)
             const Padding(
-              padding: EdgeInsets.all(28),
+              padding: EdgeInsets.symmetric(vertical: 36),
               child: Center(child: CircularProgressIndicator()),
             )
           else if (_alerts.isEmpty)
@@ -196,7 +221,7 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
             ..._sections(),
           const SizedBox(height: 12),
           const Text(
-            'Actualisation automatique toutes les 20 secondes.',
+            'Actualisation automatique toutes les 20 secondes',
             textAlign: TextAlign.center,
             style: TextStyle(color: SepsisColors.muted, fontSize: 10),
           ),
@@ -205,11 +230,59 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
     ),
   );
 
+  Widget _summaryCard() => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: SepsisColors.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: SepsisColors.border),
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: SepsisColors.highSoft,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: const Icon(
+            Icons.notifications_active_rounded,
+            color: SepsisColors.high,
+            size: 22,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_alerts.length} alerte${_alerts.length == 1 ? '' : 's'} ouverte${_alerts.length == 1 ? '' : 's'}',
+                style: const TextStyle(
+                  color: SepsisColors.navy,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 3),
+              const Text(
+                'Patients actifs · les plus récentes en premier',
+                style: TextStyle(color: SepsisColors.muted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
   Widget _errorCard() => Container(
-    padding: const EdgeInsets.all(13),
+    padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: SepsisColors.highSoft,
-      borderRadius: BorderRadius.circular(13),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: SepsisColors.high.withValues(alpha: .18)),
     ),
     child: Row(
       children: [
@@ -227,10 +300,10 @@ class _AlertsPageState extends State<AlertsPage> with WidgetsBindingObserver {
   );
 
   Widget _emptyState() => Container(
-    padding: const EdgeInsets.all(22),
+    padding: const EdgeInsets.all(24),
     decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      color: SepsisColors.surface,
+      borderRadius: BorderRadius.circular(20),
       border: Border.all(color: SepsisColors.border),
     ),
     child: const Column(

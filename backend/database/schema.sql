@@ -256,3 +256,46 @@ INSERT INTO parametres (cle, valeur) VALUES
     ('seuil_surveillance', '0.15'),
     ('delai_silence_min',  '60')     -- délai avant une nouvelle alerte pour le même patient
 ON CONFLICT (cle) DO NOTHING;
+-- =========================================================
+-- 11. ÉVALUATION DES ALERTES PAR LES MÉDECINS + STATUTS
+-- =========================================================
+ALTER TABLE alerts
+    ADD COLUMN IF NOT EXISTS est_vraie_alerte       BOOLEAN,
+    ADD COLUMN IF NOT EXISTS commentaire_evaluation TEXT,
+    ADD COLUMN IF NOT EXISTS motif                  VARCHAR(40),
+    ADD COLUMN IF NOT EXISTS evaluee_par            BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS evaluee_le             TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS sortie_le              TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS reactivee_le           TIMESTAMPTZ;
+
+ALTER TABLE alerts DROP CONSTRAINT IF EXISTS alerts_statut_check;
+ALTER TABLE alerts ADD CONSTRAINT alerts_statut_check
+    CHECK (statut IN ('nouvelle','vue','prise_en_charge','cloturee','reactivee'));
+
+ALTER TABLE alert_history DROP CONSTRAINT IF EXISTS alert_history_nouveau_statut_check;
+ALTER TABLE alert_history ADD CONSTRAINT alert_history_nouveau_statut_check
+    CHECK (nouveau_statut IN ('nouvelle','vue','prise_en_charge','cloturee','sortie','reactivee'));
+
+-- Retours des médecins, figés pour le réentraînement
+CREATE TABLE IF NOT EXISTS feedback_samples (
+    alert_id         BIGINT PRIMARY KEY REFERENCES alerts(id) ON DELETE CASCADE,
+    patient_id       BIGINT NOT NULL,
+    heure_icu        INTEGER NOT NULL,
+    model_version_id BIGINT NOT NULL,
+    label            SMALLINT NOT NULL CHECK (label IN (0, 1)),
+    motif            VARCHAR(40),
+    exclu            BOOLEAN NOT NULL DEFAULT FALSE,
+    features         JSONB NOT NULL,
+    cree_le          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Prédictions d'un modèle candidat, jamais montrées aux médecins
+CREATE TABLE IF NOT EXISTS shadow_predictions (
+    measurement_id   BIGINT NOT NULL REFERENCES measurements(id) ON DELETE CASCADE,
+    model_version_id BIGINT NOT NULL REFERENCES model_versions(id),
+    patient_id       BIGINT NOT NULL,
+    score            NUMERIC(5,4) NOT NULL,
+    niveau           VARCHAR(15) NOT NULL,
+    calcule_le       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (measurement_id, model_version_id)
+);

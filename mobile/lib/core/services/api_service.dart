@@ -27,10 +27,7 @@ class ApiService {
       'POST',
       '/auth/login',
       authenticated: false,
-      body: {
-        'identifiant': identifiant,
-        'mot_de_passe': motDePasse,
-      },
+      body: {'identifiant': identifiant, 'mot_de_passe': motDePasse},
     );
     return _asMap(response);
   }
@@ -79,21 +76,28 @@ class ApiService {
       final message = detail is String
           ? detail
           : 'Erreur serveur (${response.statusCode}).';
-      if (response.statusCode == 401) {
+      if (response.statusCode == 401 && authenticated) {
         throw ApiException('Session expirée. Reconnectez-vous.');
       }
       throw ApiException(message);
     } on TimeoutException {
-      throw ApiException('Le serveur ne répond pas. Vérifiez qu’il est démarré.');
+      throw ApiException(
+        'Le serveur ne répond pas. Vérifiez qu’il est démarré.',
+      );
     } on FormatException {
       throw ApiException('Réponse API illisible. Vérifiez le backend.');
     } on http.ClientException {
-      throw ApiException('Connexion à l’API impossible. Vérifiez le réseau et CORS.');
+      throw ApiException(
+        'Connexion à l’API impossible. Vérifiez le réseau et CORS.',
+      );
     } catch (error) {
       if (error is ApiException) rethrow;
       final message = error.toString();
-      if (message.contains('SocketException') || message.contains('Failed host lookup')) {
-        throw ApiException('Impossible de joindre l’API. Vérifiez l’adresse du serveur.');
+      if (message.contains('SocketException') ||
+          message.contains('Failed host lookup')) {
+        throw ApiException(
+          'Impossible de joindre l’API. Vérifiez l’adresse du serveur.',
+        );
       }
       rethrow;
     }
@@ -156,17 +160,19 @@ class ApiService {
 
     for (var start = 0; start < patients.length; start += batchSize) {
       final batch = patients.skip(start).take(batchSize).toList();
-      final batches = await Future.wait(batch.map((patient) async {
-        final response = await _send(
-          'GET',
-          '/patients/${patient.id}/alerts',
-          query: const {'limit': '100', 'offset': '0'},
-        );
-        return _items(response)
-            .map((item) => PatientAlert.fromJson(item, patient))
-            .where((alert) => alert.isOpen)
-            .toList();
-      }));
+      final batches = await Future.wait(
+        batch.map((patient) async {
+          final response = await _send(
+            'GET',
+            '/patients/${patient.id}/alerts',
+            query: const {'limit': '100', 'offset': '0'},
+          );
+          return _items(response)
+              .map((item) => PatientAlert.fromJson(item, patient))
+              .where((alert) => alert.isOpen)
+              .toList();
+        }),
+      );
       for (final patientAlerts in batches) {
         alerts.addAll(patientAlerts);
       }
@@ -227,7 +233,8 @@ class ApiService {
     );
     return _items(response);
   }
-    // ───── Simulation (admin) ─────
+
+  // ───── Simulation (admin) ─────
   static Future<Map<String, dynamic>> simulationStatus() =>
       _send('GET', '/simulation/status');
   static Future<Map<String, dynamic>> simulationStart() =>
@@ -238,4 +245,48 @@ class ApiService {
       _send('POST', '/simulation/tick');
   static Future<Map<String, dynamic>> simulationReset() =>
       _send('POST', '/simulation/reset');
+
+  // ───────────────────── Historique des alertes ─────────────────────
+
+  static Future<List<Map<String, dynamic>>> getAlertHistory(
+    String filter, {
+    int limit = 100,
+  }) async {
+    final response = await _send(
+      'GET',
+      '/alerts/history',
+      query: {'filter': filter, 'limit': '$limit', 'offset': '0'},
+    );
+    return _items(response);
+  }
+
+  static Future<Map<String, int>> getAlertHistoryCounts() async {
+    final response = await _send('GET', '/alerts/history/counts');
+    int n(String key) => (response[key] as num?)?.toInt() ?? 0;
+    return {
+      'non_consultees': n('non_consultees'),
+      'consultees': n('consultees'),
+      'sortie': n('sortie'),
+    };
+  }
+
+  static Future<void> markAlertConsulted(int alertId) async {
+    await _send('POST', '/alerts/$alertId/consult');
+  }
+
+  static Future<Map<String, dynamic>> getAlertContext(int alertId) =>
+      _send('GET', '/alerts/$alertId/context');
+
+  static Future<void> sendAlertFeedback(
+    int alertId, {
+    required bool isReal,
+    String? note,
+    String? motif,
+  }) async {
+    await _send(
+      'POST',
+      '/alerts/$alertId/feedback',
+      body: {'est_vraie_alerte': isReal, 'commentaire': note, 'motif': motif},
+    );
+  }
 }

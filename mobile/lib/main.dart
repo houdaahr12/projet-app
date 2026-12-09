@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 
 import 'package:mobile/medecin/pages/home_page.dart';
+import 'package:mobile/medecin/pages/alert_history_page.dart';
 import 'package:mobile/admin/pages/gestion_medecins.dart';
 import 'package:mobile/auth/login_admin.dart';
 import 'package:mobile/medecin/pages/alert_details_page.dart';
@@ -34,6 +35,7 @@ class SepsisCareApp extends StatelessWidget {
       routes: {
         '/splash': (_) => const SplashPage(),
         '/home': (_) => const HomePage(),
+        '/history': (_) => const AlertHistoryPage(),
         '/alerts': (_) => const AlertsPage(),
         '/patients': (_) => const PatientsPage(),
         '/profile': (_) => const DoctorProfilePage(),
