@@ -13,8 +13,7 @@ import 'package:mobile/shared/utils/level_change_notifier.dart';
 import 'package:mobile/shared/utils/score_history.dart';
 import 'package:mobile/shared/widgets/section_title.dart';
 import 'package:mobile/medecin/pages/add_patient_page.dart';
-import 'package:mobile/shared/widgets/motion.dart';
-import 'package:mobile/shared/widgets/sepsis_logo.dart';
+import 'package:audioplayers/audioplayers.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.userName = ''});
@@ -27,9 +26,19 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   static const _shownCount = 4;
 
+  // ◀ Intervalle de rafraîchissement : une alerte "nouvelle" reste affichée
+  //   jusqu'au prochain refresh, donc au maximum cette durée.
+  static const _refreshEvery = Duration(seconds: 20);
+
+  // ◀ true  : à l'ouverture de l'écran, les alertes déjà ouvertes s'affichent
+  //           une fois, puis disparaissent au refresh suivant.
+  //   false : à l'ouverture, on affiche "Aucune alerte" tant qu'il n'y a rien de neuf.
+  static const _showExistingOnFirstLoad = true;
+
   String _doctorName = '';
   List<PatientRecord> _patients = [];
-  List<PatientAlert> _alerts = [];
+  List<PatientAlert> _alerts =
+      []; // toutes les alertes ouvertes (compteurs, son)
   final Map<int, List<double>> _history = {};
   bool _loading = true;
   bool _refreshing = false;
@@ -37,6 +46,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String? _error;
   DateTime? _lastUpdated;
   Timer? _refreshTimer;
+
+  // ◀ Alertes "nouvelles" : apparues depuis le dernier refresh seulement
+  final Set<int> _seenAlertIds = {};
+  List<PatientAlert> _freshAlerts = [];
+  bool _firstAlertLoad = true;
+
+  // Son de notification
+  final AudioPlayer _player = AudioPlayer();
+  int _lastNewCount = -1; // -1 = premier chargement : pas de son
 
   int get _highCount => _patients.where((p) => p.levelKey == 'alerte').length;
   int get _monitorCount =>
@@ -51,7 +69,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _doctorName = widget.userName.trim();
     _loadDoctorName();
     _refresh();
-    _refreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+    _refreshTimer = Timer.periodic(_refreshEvery, (_) {
+      // ◀
       if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
         _refresh(silent: true);
       }
@@ -61,6 +80,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _player.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -70,6 +90,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed &&
         (ModalRoute.of(context)?.isCurrent ?? true)) {
       _refresh(silent: true);
+    }
+  }
+
+  Future<void> _playAlertSound() async {
+    try {
+      debugPrint('🔊 Tentative de lecture du son...');
+
+      await _player.stop();
+
+      await _player.play(AssetSource('sounds/notification.mp3'));
+
+      debugPrint('✅ Lecture du son demandée');
+    } catch (e) {
+      debugPrint('❌ ERREUR AUDIO : $e');
     }
   }
 
@@ -86,24 +120,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!silent && mounted) setState(() => _loading = true);
 
     try {
-      // Keep the dashboard focused on currently admitted patients.
       final patients = await ApiService.getPatients(status: 'actif');
       final alerts = await ApiService.getOpenAlertsForPatients(patients);
 
       if (!mounted) return;
 
-      // Only patients whose level got worse (with a cooldown) trigger a snackbar.
       final escalated = LevelChangeNotifier.instance.detectEscalations(
         patients,
       );
 
+      // ◀ Alertes nouvelles = celles dont l'id n'était pas dans le refresh précédent.
+      //   Au refresh suivant elles sont "vues" et disparaissent de la carte.
+      final List<PatientAlert> fresh = _firstAlertLoad
+          ? (_showExistingOnFirstLoad ? alerts : <PatientAlert>[])
+          : alerts.where((a) => !_seenAlertIds.contains(a.id)).toList();
+      _seenAlertIds
+        ..clear()
+        ..addAll(alerts.map((a) => a.id));
+      _firstAlertLoad = false;
+
       setState(() {
         _patients = patients;
         _alerts = alerts;
+        _freshAlerts = fresh; // ◀ toujours réassigné, même vide
         _lastUpdated = DateTime.now();
         _error = null;
         _loading = false;
       });
+
+      // Son seulement si le nombre de nouvelles alertes augmente
+      if (_lastNewCount >= 0 && _newAlertCount > _lastNewCount) {
+        _playAlertSound();
+      }
+      _lastNewCount = _newAlertCount;
 
       unawaited(
         _refreshHistories(_sortedPatients(patients).take(_shownCount).toList()),
@@ -128,7 +177,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  /// Sparklines are only loaded for the patients actually displayed.
   Future<void> _refreshHistories(List<PatientRecord> list) async {
     if (_historyBusy) return;
     _historyBusy = true;
@@ -163,17 +211,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  /// Alerte first, then Surveillance, then Normal; highest score first inside a level.
   List<PatientRecord> _sortedPatients(List<PatientRecord> list) => [...list]
     ..sort((a, b) {
       final r = _levelRank(a.levelKey).compareTo(_levelRank(b.levelKey));
       return r != 0 ? r : (b.riskPercent ?? -1).compareTo(a.riskPercent ?? -1);
     });
 
-  /// Open alert whose patient is currently the most at risk (newest alert breaks ties).
+  // ◀ Alerte prioritaire parmi les alertes NOUVELLES uniquement
   PatientAlert? get _priorityAlert {
-    if (_alerts.isEmpty) return null;
-    final list = [..._alerts]
+    if (_freshAlerts.isEmpty) return null;
+    final list = [..._freshAlerts]
       ..sort((a, b) {
         final r = _levelRank(a.patient.levelKey)
             .compareTo(_levelRank(b.patient.levelKey));
@@ -280,9 +327,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   action: 'Toutes les alertes',
                   onAction: () => Navigator.pushNamed(context, '/alerts'),
                 ),
-                if (priority != null)
-                  _priorityCard(priority)
-                else
+                // ◀ carte + indication s'il y a d'autres nouvelles alertes
+                if (priority != null) ...[
+                  _priorityCard(priority),
+                  if (_freshAlerts.length > 1)
+                    _moreFreshAlerts(_freshAlerts.length - 1),
+                ] else
                   _noAlertCard(),
                 const SizedBox(height: 22),
                 SectionTitle(
@@ -321,57 +371,63 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   // ───────────────────────── Header ─────────────────────────
-  Widget _header() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+
+  Widget _header() => Row(
     children: [
-      Row(
-        children: [
-          const SepsisCareLogo(compact: true),
-          const Spacer(),
-          _roundAction(
-            Icons.notifications_none_rounded,
-            () => Navigator.pushNamed(context, '/alerts'),
-            count: _newAlertCount,
-          ),
-          const SizedBox(width: 8),
-          _roundAction(Icons.refresh_rounded, () => _refresh()),
-        ],
-      ),
-      const SizedBox(height: 20),
-      Text(
-        'Bonjour${_doctorName.isEmpty ? '' : ', ${_capitalize(_doctorName)}'}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          fontSize: 22,
-          height: 1.2,
-          color: SepsisColors.navy,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      const SizedBox(height: 4),
-      Row(
-        children: [
-          PulseDot(
-            color: _error == null ? SepsisColors.low : SepsisColors.high,
-            size: 7,
-            active: _error == null,
-          ),
-          const SizedBox(width: 2),
-          Flexible(
-            child: Text(
-              '${_today()} · ${_updatedText()}',
+      Image.asset('assets/images/sepsis_logo.jpg', height: 42),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Bonjour${_doctorName.isEmpty ? '' : ', ${_capitalize(_doctorName)}'}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                color: _error == null ? SepsisColors.muted : SepsisColors.highText,
-                fontWeight: _error == null ? FontWeight.w500 : FontWeight.w600,
+              style: const TextStyle(
+                fontSize: 21,
+                height: 1.2,
+                color: SepsisColors.navy,
+                fontWeight: FontWeight.w800,
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 3),
+            Row(
+              children: [
+                Icon(
+                  Icons.circle,
+                  size: 7,
+                  color: _error == null ? SepsisColors.low : SepsisColors.high,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    '${_today()} · ${_updatedText()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: _error == null
+                          ? SepsisColors.muted
+                          : SepsisColors.high,
+                      fontWeight: _error == null
+                          ? FontWeight.w500
+                          : FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
+      _roundAction(
+        Icons.notifications_none_rounded,
+        () => Navigator.pushNamed(context, '/alerts'),
+        count: _newAlertCount,
+      ),
+      const SizedBox(width: 8),
+      _roundAction(Icons.refresh_rounded, () => _refresh()),
     ],
   );
 
@@ -431,7 +487,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       children: [
         const Icon(
           Icons.cloud_off_outlined,
-          color: SepsisColors.highText,
+          color: SepsisColors.high,
           size: 20,
         ),
         const SizedBox(width: 9),
@@ -439,7 +495,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           child: Text(
             _error!,
             style: const TextStyle(
-              color: SepsisColors.highText,
+              color: SepsisColors.high,
               fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
@@ -451,11 +507,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   );
 
   // ───────────────────────── Counters ─────────────────────────
+
   Widget _metric(String label, int value, String levelKey) {
-    final isZero = value == 0;
-    final color = isZero ? SepsisColors.muted : SepsisColors.forLevel(levelKey);
-    final textColor =
-        isZero ? SepsisColors.muted : SepsisColors.textForLevel(levelKey);
+    final color = SepsisColors.forLevel(levelKey);
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(15),
@@ -464,37 +518,30 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
-            color: isZero ? Colors.white : SepsisColors.softForLevel(levelKey),
+            color: SepsisColors.softForLevel(levelKey),
             borderRadius: BorderRadius.circular(15),
-            border: isZero ? Border.all(color: SepsisColors.border) : null,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  CountUp(
-                    value: value,
-                    style: TextStyle(
-                      fontSize: 26,
-                      color: textColor,
-                      fontWeight: FontWeight.w600,
-                      height: 1,
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(SepsisColors.iconForLevel(levelKey), size: 18, color: color),
-                ],
+              Text(
+                '$value',
+                style: TextStyle(
+                  fontSize: 26,
+                  color: color,
+                  fontWeight: FontWeight.w900,
+                  height: 1,
+                ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11,
-                  color: textColor,
-                  fontWeight: FontWeight.w600,
+                  color: color,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -506,92 +553,84 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   // ───────────────────────── Priority alert ─────────────────────────
 
-  /// Shows BOTH the score at alert time and the patient's current state,
-  /// so an old open alert can't be mistaken for the current situation.
   Widget _priorityCard(PatientAlert alert) {
     final patient = alert.patient;
-    final nowColor = SepsisColors.textForLevel(patient.levelKey);
+    final nowColor = SepsisColors.forLevel(patient.levelKey);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: SepsisColors.highSoft,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: SepsisColors.high.withValues(alpha: .25)),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: SepsisColors.high.withOpacity(.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.warning_amber_rounded,
-                  color: SepsisColors.highText,
-                  size: 17,
-                ),
+              const Icon(
+                Icons.warning_amber_rounded,
+                color: SepsisColors.high,
+                size: 18,
               ),
-              const SizedBox(width: 9),
+              const SizedBox(width: 7),
               Expanded(
                 child: Text(
                   'Alerte ${alert.statusLabel.toLowerCase()} · ${alert.createdLabel}',
                   style: const TextStyle(
-                    color: SepsisColors.highText,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    color: SepsisColors.high,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             'Lit ${patient.bed ?? '—'}',
             style: const TextStyle(
               color: SepsisColors.navy,
-              fontSize: 24,
-              height: 1.1,
-              fontWeight: FontWeight.w600,
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
             ),
           ),
-          const SizedBox(height: 2),
           Text(
             '${patient.code} · ${patient.ageLabel} · ${patient.sexLabel}',
-            style: const TextStyle(color: SepsisColors.muted, fontSize: 11),
+            style: const TextStyle(color: SepsisColors.muted, fontSize: 10),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(
             children: [
-              _scoreBlock('À l’alerte', alert.riskLabel, SepsisColors.highText),
+              _scoreBlock('À l’alerte', alert.riskLabel, SepsisColors.high),
               const SizedBox(width: 10),
               _scoreBlock(
                 'Maintenant',
                 '${patient.riskLabel} · ${patient.levelLabel}',
                 nowColor,
-                icon: SepsisColors.iconForLevel(patient.levelKey),
               ),
             ],
           ),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
-            child: FilledButton(
+            child: OutlinedButton(
               onPressed: () => Navigator.pushNamed(
                 context,
                 '/alert-details',
                 arguments: alert,
               ),
-              style: FilledButton.styleFrom(
-                backgroundColor: SepsisColors.highText,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(64, 46),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: SepsisColors.high,
+                side: BorderSide(color: SepsisColors.high.withOpacity(.45)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
-              child: const Text('Consulter les détails'),
+              child: const Text(
+                'Consulter les détails',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],
@@ -599,12 +638,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _scoreBlock(
-    String label,
-    String value,
-    Color color, {
-    IconData? icon,
-  }) => Expanded(
+  // ◀ NOUVEAU : indique qu'il y a d'autres alertes nouvelles que celle affichée
+  Widget _moreFreshAlerts(int extra) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => Navigator.pushNamed(context, '/alerts'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+        child: Text(
+          '+ $extra autre${extra > 1 ? 's' : ''} nouvelle${extra > 1 ? 's' : ''} alerte${extra > 1 ? 's' : ''} · Voir toutes',
+          style: const TextStyle(
+            color: SepsisColors.high,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _scoreBlock(String label, String value, Color color) => Expanded(
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -616,28 +670,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         children: [
           Text(
             label,
-            style: const TextStyle(color: SepsisColors.muted, fontSize: 10.5),
+            style: const TextStyle(color: SepsisColors.muted, fontSize: 10),
           ),
           const SizedBox(height: 3),
-          Row(
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 14, color: color),
-                const SizedBox(width: 4),
-              ],
-              Flexible(
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+            ),
           ),
         ],
       ),
@@ -660,7 +704,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         SizedBox(width: 12),
         Expanded(
           child: Text(
-            'Aucune alerte ouverte pour les patients actifs.',
+            'Aucune alerte', // ◀
             style: TextStyle(
               color: SepsisColors.navy,
               fontWeight: FontWeight.w700,
