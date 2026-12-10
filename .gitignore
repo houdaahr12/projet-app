@@ -1,0 +1,5 @@
+
+# Generated build files
+**/build/
+**/.dart_tool/
+**/.gradle/
